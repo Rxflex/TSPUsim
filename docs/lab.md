@@ -42,6 +42,7 @@ variables from the host.
 | `community-2026` | `curl -o /dev/null http://198.51.100.7/blob.bin` | about 16 KB arrive, then the transfer hangs |
 | `whitelist-mobile` | `curl http://198.51.100.200/` | hangs (outside the allow list) |
 | `quic-sni-2023` | `lab/quic.py hello 198.51.100.7 twitter.com` (see [QUIC](#quic)) | completes: the post-quantum hello spans two Initials |
+| `hello-cut-2026` | 30 × `curl -k https://198.51.100.7/`, then the same on port 8443 | 21 of 30 pass on 443, 30 of 30 on 8443; QUIC on UDP/443 dropped, on UDP/8443 completes |
 | `asymmetric-2022` | `sudo lab/lab.sh client python3 lab/echo.py serve`, then `sudo lab/lab.sh net python3 lab/echo.py hello 100.64.0.2 play.google.com` | blocked after 6 round trips; with `tspu-2022` the flow is left alone |
 | `overload-2026` | the SNI-I `curl` above, during a UDP flood from the client | sometimes `200`: the node fails open; blocked again once the flood stops |
 
@@ -174,6 +175,8 @@ it against different profiles.
 - The box is a router, not a transparent bridge. Packets are queued before
   routing, so a TTL-1 fake reaches the model and then expires, as in front
   of a TSPU one hop upstream; larger TTL margins are not modelled.
+- `lab.sh run` rebuilds first; until the box starts, traffic passes
+  unfiltered (`--queue-bypass`), so wait for its header line.
 - In `inline` mode, stale fragment queues and flows are swept only when a
   packet arrives, so an idle lab keeps an incomplete queue a little longer
   than 5 s.

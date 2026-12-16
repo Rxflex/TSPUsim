@@ -56,7 +56,9 @@ For every packet `Engine::process(bytes, time)`:
    unknown. An unknown payload over `unknown_abort_bytes` ends inspection;
    so does an exhausted `window`. With `reassembly_bytes` set, segments are
    joined until a TLS record is complete.
-5. **Match** (`engine/matcher`): DPI triggers (`sni`, `http-host`,
+5. **Match** (`engine/matcher`, `engine/lottery`): a rule's `transport` and
+   `ports` must fit the flow; a rule with a `share` draws once per flow (or
+   per address pair, if sticky). DPI triggers (`sni`, `http-host`,
    `quic-v1`, `quic-sni`, `tls-fingerprint`) check the finding, subject to the rule's `when` condition.
 6. **Enforce** (`enforce`, `engine/apply`): each rule that fired leaves an
    enforcer on the flow. Every enforcer sees every packet; the harshest

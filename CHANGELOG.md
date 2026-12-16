@@ -26,6 +26,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - JA3 and JA4 fingerprints of every ClientHello over TCP or QUIC, shown in
   the event stream and checked against Wireshark; the `tls-fingerprint`
   trigger matches them, exactly or by prefix.
+- Rule scope and chance: `transport`, `ports`, `share` and `sticky_secs` on
+  any rule, with a `spared` event when a draw leaves a flow alone; the
+  `client-hello` trigger matches any ClientHello whatever its SNI.
 - `[device]`: `capacity_pps` with `overload = "fail-open" | "fail-closed"`,
   and an `exempt` address list.
 - `[device] sees = "upstream" | "downstream"`: a box on an asymmetric path,
@@ -35,7 +38,7 @@ project uses [Semantic Versioning](https://semver.org/).
   `tspusim inline --control PATH` (`lab.sh ctl`).
 - Profiles: `tspu-2022`, `throttle-2021`, `community-2026`,
   `whitelist-mobile`, `overload-2026`, `asymmetric-2022`, `faulty-link`,
-  `quic-sni-2023`, `fingerprint-2026`.
+  `quic-sni-2023`, `fingerprint-2026`, `hello-cut-2026`.
 - `tspusim analyze`: replay pcap or pcapng captures with a timeline, a flow
   table, JSON output and an "after the device" capture.
 - `tspusim inline`: run the model on live traffic through Linux NFQUEUE.
@@ -53,6 +56,7 @@ project uses [Semantic Versioning](https://semver.org/).
 ### Changed
 - The lab queues packets before routing, so TTL-1 fakes reach the model.
 - `community-2026` blocks QUIC by SNI instead of the blanket v1 fingerprint.
+- The lab server also serves HTTPS on 8443.
 - `lab.sh run` rebuilds the release binary when cargo is available.
 - `Engine::sweep` returns a `Sweep` with events and released packets.
 

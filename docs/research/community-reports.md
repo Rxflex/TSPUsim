@@ -20,8 +20,8 @@ waves, hoster rate limits and CDN account bans. Sources:
 | Large ClientHello | ClientHellos with post-quantum key shares exceed one segment; SNI blocking still works on them; ClientHello fragmentation worked for about two days in November 2026, then stopped | `inspection.reassembly_bytes` | `08-хронология/2026-08.md`, `2026-11.md` |
 | Stale uTLS fingerprint | Old Chrome fingerprints from Xray/uTLS blocked from May 2026; current Chrome and Safari pass | `tls-fingerprint`, `fingerprint-2026.toml` | `03-обход-тспу/детект-fingerprint.md` |
 | Active certificate spoofing | Suspected Reality handshakes answered with the real certificate of the masquerade site | roadmap | `03-обход-тспу/детект-fingerprint.md` |
-| ClientHello cut on TCP/443 | About 30 % of connections for hours; other ports pass | roadmap | `08-хронология/2026-10.md` |
-| Port-specific UDP blocks | UDP/443 cut while UDP/8443 works on some operators; TCP and UDP policy flips week to week | partly: `destination` with `ports` | `05-хостинги/тспу-регионы.md` |
+| ClientHello cut on TCP/443 | About 30 % of connections for hours; other ports pass | `client-hello` with `share`, `ports`, `sticky_secs`; `hello-cut-2026.toml` | `08-хронология/2026-10.md` |
+| Port-specific UDP blocks | UDP/443 cut while UDP/8443 works on some operators; TCP and UDP policy flips week to week | `transport` and `ports` on any rule; `hello-cut-2026.toml` | `05-хостинги/тспу-регионы.md` |
 | Upload shaping | Sustained uploads capped (for example to 200 Mbit/s after 10 minutes) on some regions and operators | roadmap | `03-обход-тспу/хронология.md` |
 
 ## Circumvention, and what it defeats

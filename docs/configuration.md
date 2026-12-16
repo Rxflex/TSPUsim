@@ -9,6 +9,7 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 | `tspu-2022.toml` | IMC 2022: SNI-I, SNI-II, SNI-IV, QUIC v1, IP blocking, measured timeouts |
 | `throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `community-2026.toml` | 2024–2026 reports: 16 KB freeze to hosting, /32 bans, SNI blocks over TCP and QUIC with reassembly |
+| `hello-cut-2026.toml` | any ClientHello on TCP/443 dropped for 30% of connections; UDP/443 cut, UDP/8443 open |
 | `fingerprint-2026.toml` | drop after a ClientHello with a listed JA4, whatever the SNI (stand-in hash) |
 | `quic-sni-2023.toml` | FOCI 2026: SNI read from decrypted QUIC Initials, QUIC v2 passes |
 | `whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
@@ -79,6 +80,7 @@ not inspected by the DPI.
 | `exempt` | `[]` | CIDR list; traffic to or from these addresses is never filtered |
 | `flap_secs` | `3` | how long the link is down when it switches to or from bypass |
 | `schedule` | `[]` | link commands at fixed times, see below |
+| `seed` | `1` | seed of the random choices (rule shares, degraded-link loss) |
 
 A box that does not see both directions takes a SYN/ACK as the start of a
 flow and its sender as the client, as the upstream-only boxes in IMC 2022
@@ -119,8 +121,15 @@ each second are still filtered. Fail-open rests on press reports only.
 | `when` | `normal` (default), `role-confused` or `always` |
 | `trigger` | table with `kind`, see below |
 | `action` | table with `kind`, see below |
+| `transport` | `tcp` or `udp`; unset means both |
+| `ports` | remote ports the rule applies to; empty means all |
+| `share` | `1.0` by default; the rule acts on this share (0–1] of the flows it matches, the rest are spared |
+| `sticky_secs` | `0` by default; keep the draw for a client and server address pair this long, so a chosen pair stays blocked (or spared) |
 
-Rules are checked in file order; the first matching DPI rule fires. Flow-start
+Rules are checked in file order; the first matching DPI rule fires. A rule
+that loses its draw does not fire, and the next matching rule is tried; the
+event stream says the flow was spared. Draws come from a fixed-seed
+generator (`[device] seed`, default 1), so a replay gives the same result. Flow-start
 rules (`destination`, `outside`) and one DPI rule can apply to the same flow.
 
 ## Triggers
@@ -131,6 +140,7 @@ rules (`destination`, `outside`) and one DPI rule can apply to the same flow.
 | `http-host` | `domains`, `match` | an HTTP request's `Host` matches |
 | `quic-v1` | `port` (443), `min_len` (1001) | a UDP payload to `port` starts with a QUIC v1 long header and is at least `min_len` bytes |
 | `quic-sni` | `domains`, `match` | the ClientHello of a decrypted QUIC v1 client Initial carries a matching SNI |
+| `client-hello` | | any ClientHello over TCP or QUIC, whatever its SNI, including the first segment of one that spans segments |
 | `tls-fingerprint` | `ja3`, `ja4` | a ClientHello over TCP or QUIC has a listed JA3 hash or JA4; a pattern ending in `*` matches by prefix |
 | `destination` | `subnets`, `ports` | a flow opens with the remote address in `subnets` (and port in `ports`, if set) |
 | `outside` | `subnets` | a flow opens with the remote address in none of `subnets` |

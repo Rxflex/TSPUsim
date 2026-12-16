@@ -52,7 +52,9 @@ without a Russian connection.
   by its fragment handling.
 - **Fingerprints:** JA3 and JA4 of every ClientHello, over TCP and QUIC, in
   the timeline and as a rule trigger.
-- **Editable profiles:** devices are TOML files; nine ship, from the 2021
+- **Chance and scope:** a rule can act on a share of connections, stick to an
+  address pair for hours, or apply to one port and transport only.
+- **Editable profiles:** devices are TOML files; ten ship, from the 2021
   throttler to 2026 mobile whitelists and overloaded nodes.
 
 ## Quick start
@@ -106,6 +108,7 @@ Behaviour lives in profiles, not environment variables:
 | `profiles/tspu-2022.toml` | IMC 2022: SNI-I/II/IV, QUIC v1, IP blocking, measured timeouts |
 | `profiles/throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `profiles/community-2026.toml` | 16 KB freeze to hosting, /32 bans, SNI blocks over TCP and QUIC with reassembly |
+| `profiles/hello-cut-2026.toml` | any ClientHello on TCP/443 dropped for 30% of connections; UDP/443 cut |
 | `profiles/fingerprint-2026.toml` | drop after a ClientHello with a listed JA4, whatever the SNI |
 | `profiles/quic-sni-2023.toml` | SNI read from decrypted QUIC Initials; QUIC v2 passes |
 | `profiles/whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
