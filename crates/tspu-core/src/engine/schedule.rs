@@ -54,13 +54,14 @@ pub(super) fn engage(
     if !policy.rules.iter().any(wanted) {
         return;
     }
-    let remote = if sender == Side::Local { p.destination() } else { p.source() };
+    let opener = flow.conn.initiator();
+    let remote = matcher::far_end(p, sender, opener);
     let pair = (p.src.min(p.dst), p.src.max(p.dst));
     let installed: Vec<String> = flow.enforcements.iter().map(|e| e.rule.clone()).collect();
     let mut admit = |rule: &Rule| {
         rule.scheduled() && !installed.contains(&rule.id) && lottery.admit(rule, flow, pair, now, events)
     };
-    let hits = matcher::flow_start_rules(policy, remote, p.flow_key().protocol(), &mut admit);
+    let hits = matcher::flow_start_rules(policy, remote, p.flow_key().protocol(), opener, &mut admit);
     for hit in hits {
         dpi::install(policy, flow, &hit, now, events);
     }

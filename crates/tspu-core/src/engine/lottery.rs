@@ -4,7 +4,8 @@
 
 use super::flow::Flow;
 use crate::clock::LocalTime;
-use crate::policy::Rule;
+use crate::packet::Endpoint;
+use crate::policy::{Rule, Trigger};
 use crate::random::Rng;
 use crate::trace::{Event, EventKind};
 use std::collections::HashMap;
@@ -15,13 +16,14 @@ use std::time::Duration;
 pub(super) struct Lottery {
     rng: Rng,
     sticky: HashMap<(IpAddr, IpAddr, String), (bool, Duration)>,
+    recurring: HashMap<(String, Endpoint), Memory>,
     /// Local time of the packet being processed.
     pub local: Option<LocalTime>,
 }
 
 impl Lottery {
     pub fn new(seed: u64) -> Self {
-        Self { rng: Rng::new(seed), sticky: HashMap::new(), local: None }
+        Self { rng: Rng::new(seed), sticky: HashMap::new(), recurring: HashMap::new(), local: None }
     }
 
     /// Whether `rule` acts on this flow: it must be within its hours. Draws
@@ -67,4 +69,51 @@ impl Lottery {
         }
         won
     }
+
+    /// For a rule with `repeat`: counts this flow against the server port
+    /// and tells whether the rule acts, i.e. the port is flagged or more
+    /// than `after` matching flows reached it within the window.
+    pub fn recurring(
+        &mut self,
+        rule: &Rule,
+        server: Endpoint,
+        flow: &Flow,
+        now: Duration,
+        events: &mut Vec<Event>,
+    ) -> bool {
+        let Trigger::Protocol { repeat: Some(r), .. } = rule.trigger else { return true };
+        let m = self.recurring.entry((rule.id.clone(), server)).or_default();
+        m.seen.retain(|t| now.saturating_sub(*t) < Duration::from_secs(r.window_secs));
+        m.seen.push(now);
+        let flagged = m.until.is_some_and(|u| now < u);
+        if flagged || m.seen.len() > r.after as usize {
+            m.until = Some(now + Duration::from_secs(r.hold_secs));
+            return true;
+        }
+        let text = format!(
+            "rule matched, but only flow {} of {} allowed to {}:{} within {} s",
+            m.seen.len(),
+            r.after,
+            server.ip,
+            server.port,
+            r.window_secs
+        );
+        events.push(Event::new(now, &flow.label, EventKind::Spared, text).with_rule(&rule.id, None));
+        false
+    }
+
+    /// Forgets server ports idle for an hour.
+    pub fn sweep(&mut self, now: Duration) {
+        let hour = Duration::from_secs(3600);
+        self.recurring.retain(|_, m| {
+            m.until.is_some_and(|u| now < u) || m.seen.last().is_some_and(|t| now.saturating_sub(*t) < hour)
+        });
+    }
+}
+
+/// Recent matching flows to one server port, and until when it is flagged.
+#[derive(Debug, Default)]
+struct Memory {
+    seen: Vec<Duration>,
+    until: Option<Duration>,
 }

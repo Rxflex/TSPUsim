@@ -1,5 +1,5 @@
 //! Behaviour calibrated on the December 2026 datacenter measurements
-//! (docs/research/measurements-2026-12.md).
+//! (docs/field-study).
 
 mod support;
 

@@ -1,6 +1,8 @@
 use tspu_core::Policy;
 use tspu_core::device::{LinkCommand, Overload, Sees};
-use tspu_core::policy::{Action, BanSpec, Condition, DecideOn, Direction, Rule, RuleTransport, Trigger};
+use tspu_core::policy::{
+    Action, BanSpec, Condition, DecideOn, Direction, Opener, Rule, RuleTransport, Trigger,
+};
 
 /// Prints a profile's rules in plain language.
 pub fn describe(p: &Policy) {
@@ -120,7 +122,12 @@ fn scope(rule: &Rule) -> Option<String> {
     }
     if !rule.ports.is_empty() {
         let list: Vec<String> = rule.ports.iter().map(u16::to_string).collect();
-        parts.push(format!("remote port {}", list.join(", ")));
+        parts.push(format!("service port {}", list.join(", ")));
+    }
+    match rule.opened_by {
+        Opener::Any => {}
+        Opener::Local => parts.push("flows opened from inside".to_owned()),
+        Opener::Remote => parts.push("flows opened from outside".to_owned()),
     }
     if rule.scheduled() {
         let hours: Vec<String> = rule.active.iter().map(ToString::to_string).collect();
@@ -154,13 +161,21 @@ fn trigger(t: &Trigger, when: Condition) -> String {
         Trigger::HelloBurst { count, window_secs } => {
             format!("{count} ClientHellos with one SNI and JA4 reach one server within {window_secs} s")
         }
-        Trigger::Protocol { protocols, min_len } => {
+        Trigger::Protocol { protocols, min_len, repeat } => {
             let names: Vec<String> = protocols.iter().map(ToString::to_string).collect();
-            match min_len {
+            let base = match min_len {
                 0 => format!("a {} payload", names.join(" / ")),
                 n => format!("a {} payload of at least {n} B", names.join(" / ")),
+            };
+            match repeat {
+                None => base,
+                Some(r) => format!(
+                    "{base}, after {} such flows to one server port within {} s (port flagged {} s)",
+                    r.after, r.window_secs, r.hold_secs
+                ),
             }
         }
+        Trigger::Ech { .. } => "a ClientHello offers ECH with a listed outer SNI".to_owned(),
         Trigger::HttpHost { .. } => "an HTTP request carries a listed Host".to_owned(),
         Trigger::QuicV1 { port, min_len } => {
             format!("a QUIC v1 packet of at least {min_len} B goes to UDP/{port}")

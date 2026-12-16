@@ -8,8 +8,10 @@ pub enum DecideOn {
     /// inspection going).
     #[default]
     AnyHello,
-    /// The first complete ClientHello decides; later ones are not read. The
-    /// fake-hello strategies of zapret-discord-youtube rely on this.
+    /// The first complete ClientHello or HTTP request decides; later ones
+    /// are not read. The fake-hello strategies of zapret-discord-youtube
+    /// rely on this, and in December 2026 a blocked Host passed after one
+    /// harmless request on the same connection.
     FirstHello,
 }
 

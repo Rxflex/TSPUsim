@@ -10,9 +10,9 @@ mod trigger;
 
 pub use ban::BanSpec;
 pub use domain::{DomainSet, MatchMode};
-pub use rule::{Action, Condition, Direction, Rule, RuleTransport};
+pub use rule::{Action, Condition, Direction, Opener, Rule, RuleTransport};
 pub use settings::{ConntrackTimeouts, DecideOn, InspectionSettings};
-pub use trigger::Trigger;
+pub use trigger::{Repeat, Trigger};
 
 use crate::device::{DeviceSettings, LinkCommand};
 use crate::fragment::FragmentSettings;

@@ -19,9 +19,16 @@ pub fn at(ms: u64) -> Duration {
 
 /// One TCP segment. `outgoing` means client to server.
 pub fn tcp(outgoing: bool, flags: &str, payload: &[u8], port: u16) -> Vec<u8> {
-    let (src, dst, sp, dp) =
-        if outgoing { (CLIENT, SERVER, CPORT, port) } else { (SERVER, CLIENT, port, CPORT) };
-    let mut b = PacketBuilder::ipv4(src, dst, 64).tcp(sp, dp, 1000, 65535);
+    if outgoing {
+        segment((CLIENT, CPORT), (SERVER, port), flags, payload)
+    } else {
+        segment((SERVER, port), (CLIENT, CPORT), flags, payload)
+    }
+}
+
+/// One TCP segment between any two endpoints.
+pub fn segment(from: ([u8; 4], u16), to: ([u8; 4], u16), flags: &str, payload: &[u8]) -> Vec<u8> {
+    let mut b = PacketBuilder::ipv4(from.0, to.0, 64).tcp(from.1, to.1, 1000, 65535);
     for f in flags.chars() {
         b = match f {
             'S' => b.syn(),
@@ -51,6 +58,11 @@ pub fn handshake(e: &mut Engine, port: u16) {
 
 /// A minimal TLS 1.2 ClientHello record carrying `sni`.
 pub fn client_hello(sni: &str) -> Vec<u8> {
+    client_hello_with(sni, &[])
+}
+
+/// Like [`client_hello`], with extra empty extensions of the given types.
+pub fn client_hello_with(sni: &str, extra: &[u16]) -> Vec<u8> {
     let name = sni.as_bytes();
     let mut sni_ext = Vec::new();
     sni_ext.extend(u16be(name.len() + 3));
@@ -60,6 +72,10 @@ pub fn client_hello(sni: &str) -> Vec<u8> {
     let mut exts = vec![0, 0];
     exts.extend(u16be(sni_ext.len()));
     exts.extend(sni_ext);
+    for kind in extra {
+        exts.extend(kind.to_be_bytes());
+        exts.extend([0, 0]);
+    }
     let mut body = vec![3, 3];
     body.extend([0u8; 32]);
     body.push(0);

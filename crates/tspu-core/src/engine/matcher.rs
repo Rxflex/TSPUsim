@@ -1,4 +1,5 @@
 use crate::inspect::Finding;
+use crate::network::Side;
 use crate::packet::{Endpoint, Packet, Protocol};
 use crate::policy::{Condition, Policy, Rule, RuleTransport, Trigger};
 
@@ -15,12 +16,13 @@ pub(super) fn dpi_rule<'p>(
     finding: &Finding,
     packet: &Packet<'_>,
     remote: Endpoint,
+    opener: Side,
     role_confused: bool,
     admit: &mut dyn FnMut(&Rule) -> bool,
 ) -> Option<Hit<'p>> {
     let protocol = packet.flow_key().protocol();
     let candidates = policy.rules.iter().filter(|r| condition_holds(r.when, role_confused));
-    candidates.filter(|r| in_scope(r, protocol, remote)).find_map(|rule| {
+    candidates.filter(|r| in_scope(r, protocol, remote, opener)).find_map(|rule| {
         let matched = match (&rule.trigger, finding) {
             (Trigger::ClientHello, f) if is_hello_start(f) => {
                 Some(format!("a ClientHello to port {} (any SNI)", remote.port))
@@ -39,9 +41,20 @@ pub(super) fn dpi_rule<'p>(
                 Some(host) => Some(format!("SNI `{host}` is not on the allow list")),
                 None => Some("a ClientHello without SNI, so not on the allow list".to_owned()),
             },
-            (Trigger::Protocol { protocols, min_len }, Finding::Protocol { protocol, len }) => {
+            (Trigger::Protocol { protocols, min_len, .. }, Finding::Protocol { protocol, len }) => {
                 (protocols.contains(protocol) && len >= min_len)
                     .then(|| format!("{protocol} payload of {len} bytes"))
+            }
+            (Trigger::Ech { domains }, f) => {
+                let (Finding::TlsClientHello { sni: Some(host), fingerprint }
+                | Finding::QuicInitial { sni: Some(host), fingerprint, .. }) = f
+                else {
+                    return None;
+                };
+                (fingerprint.ech)
+                    .then(|| domains.find(host))
+                    .flatten()
+                    .map(|p| format!("a ClientHello offering ECH with outer SNI `{host}` (matches `{p}`)"))
             }
             (Trigger::QuicSni { domains }, Finding::QuicInitial { sni: Some(host), .. }) => {
                 domains.find(host).map(|p| format!("QUIC Initial SNI `{host}` matches `{p}`"))
@@ -73,12 +86,13 @@ pub(super) fn flow_start_rules<'p>(
     policy: &'p Policy,
     remote: Endpoint,
     protocol: Protocol,
+    opener: Side,
     admit: &mut dyn FnMut(&Rule) -> bool,
 ) -> Vec<Hit<'p>> {
     policy
         .rules
         .iter()
-        .filter(|r| in_scope(r, protocol, remote))
+        .filter(|r| in_scope(r, protocol, remote, opener))
         .filter_map(|rule| {
             let matched = match &rule.trigger {
                 Trigger::Destination { subnets, ports } => {
@@ -97,14 +111,24 @@ pub(super) fn flow_start_rules<'p>(
         .collect()
 }
 
-/// True when the rule's `remote`, `ports` and `transport` allow the flow.
-pub(super) fn in_scope(rule: &Rule, protocol: Protocol, remote: Endpoint) -> bool {
+/// The far end of a flow as rules see it: the remote address and the port
+/// of the side that accepted the connection (the service port).
+pub(super) fn far_end(p: &Packet<'_>, sender: Side, opener: Side) -> Endpoint {
+    let ip = if sender == Side::Local { p.dst } else { p.src };
+    let port = if sender == opener { p.destination().port } else { p.source().port };
+    Endpoint { ip, port }
+}
+
+/// True when the rule's `remote`, `ports`, `transport` and `opened_by`
+/// allow the flow.
+pub(super) fn in_scope(rule: &Rule, protocol: Protocol, remote: Endpoint, opener: Side) -> bool {
     let transport_ok = match rule.transport {
         None => true,
         Some(RuleTransport::Tcp) => protocol == Protocol::Tcp,
         Some(RuleTransport::Udp) => protocol == Protocol::Udp,
     };
     transport_ok
+        && rule.opened_by.allows(opener)
         && (rule.remote.is_empty() || rule.remote.iter().any(|n| n.contains(&remote.ip)))
         && (rule.ports.is_empty()
             || (matches!(protocol, Protocol::Tcp | Protocol::Udp) && rule.ports.contains(&remote.port)))

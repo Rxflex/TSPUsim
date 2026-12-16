@@ -44,9 +44,10 @@ impl Bursts {
             return;
         };
         let protocol = p.flow_key().protocol();
+        let opener = flow.conn.initiator();
         let far = Endpoint { ip: remote, port: p.dst_port().unwrap_or(0) };
         let pair = (p.src.min(p.dst), p.src.max(p.dst));
-        for rule in policy.rules.iter().filter(|r| in_scope(r, protocol, far)) {
+        for rule in policy.rules.iter().filter(|r| in_scope(r, protocol, far, opener)) {
             let Trigger::HelloBurst { count, window_secs } = rule.trigger else { continue };
             let times =
                 self.seen.entry((rule.id.clone(), remote, sni.clone(), fingerprint.ja4.clone())).or_default();

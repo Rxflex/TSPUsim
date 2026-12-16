@@ -21,12 +21,14 @@ pub struct Fingerprint {
     pub ja3: String,
     /// JA4, e.g. `t13d1516h2_8daaf6152771_02713d6af862`.
     pub ja4: String,
+    /// The hello offers Encrypted Client Hello (extension 0xfe0d).
+    pub ech: bool,
 }
 
 impl Fingerprint {
     /// Computes both fingerprints. `quic` marks a hello carried in QUIC.
     pub fn of(hello: &ClientHello, quic: bool) -> Self {
-        Self { ja3: ja3(hello), ja4: ja4(hello, quic) }
+        Self { ja3: ja3(hello), ja4: ja4(hello, quic), ech: hello.extensions.contains(&0xfe0d) }
     }
 }
 

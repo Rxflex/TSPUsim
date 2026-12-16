@@ -24,11 +24,12 @@ pub(super) fn inspect(
     events: &mut Vec<Event>,
 ) -> Option<Finding> {
     let s = &policy.inspection;
+    let opener = flow.conn.initiator();
     let eligible = flow.budget.active()
         && !p.payload.is_empty()
         && flow.conn.state() != ConnState::MidStream
-        && (sender == Side::Local || s.inspect_remote)
-        && (!s.local_initiator_only || flow.conn.initiator() == Side::Local);
+        && (sender == opener || s.inspect_remote)
+        && (!s.local_initiator_only || opener == Side::Local);
     if !eligible {
         return None;
     }
@@ -42,17 +43,19 @@ pub(super) fn inspect(
     if let Some(label) = narrate::observed_label(&finding) {
         flow.observed.get_or_insert(label);
     }
-    let remote = if sender == Side::Local { p.destination() } else { p.source() };
+    let remote = matcher::far_end(p, sender, opener);
     let pair = (p.src.min(p.dst), p.src.max(p.dst));
     let confused = flow.conn.role_confused();
-    let mut admit = |rule: &Rule| lottery.admit(rule, flow, pair, now, events);
-    let hit = matcher::dpi_rule(policy, &finding, p, remote, confused, &mut admit);
+    let mut admit = |rule: &Rule| {
+        lottery.recurring(rule, remote, flow, now, events) && lottery.admit(rule, flow, pair, now, events)
+    };
+    let hit = matcher::dpi_rule(policy, &finding, p, remote, opener, confused, &mut admit);
     if let Some(hit) = hit {
         flow.budget.stop(StopReason::Triggered);
         install(policy, flow, &hit, now, events);
         return Some(finding);
     }
-    if s.decide_on == DecideOn::FirstHello && finding.is_client_hello() {
+    if s.decide_on == DecideOn::FirstHello && finding.settles() {
         flow.budget.stop(StopReason::Decided);
         events.push(Event::new(
             now,
@@ -72,7 +75,8 @@ pub(super) fn inspect(
 /// Initials) while a ClientHello is incomplete and the profile reassembles
 /// hellos of that size.
 fn classify(flow: &mut Flow, p: &Packet<'_>, sender: Side, limit: usize) -> Finding {
-    let first = sender == Side::Local && flow.stats.local_bytes == 0;
+    let sent = if sender == Side::Local { flow.stats.local_bytes } else { flow.stats.remote_bytes };
+    let first = sender == flow.conn.initiator() && sent == 0;
     let finding = if matches!(p.transport, Transport::Udp { .. }) {
         let finding = inspect::classify_datagram(p.payload, &mut flow.crypto);
         if !matches!(finding, Finding::QuicPartial { need, .. } if need <= limit) {

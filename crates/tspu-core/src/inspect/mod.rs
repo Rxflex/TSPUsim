@@ -124,6 +124,12 @@ impl Finding {
     pub fn is_client_hello(&self) -> bool {
         matches!(self, Self::TlsClientHello { .. } | Self::QuicInitial { .. })
     }
+
+    /// True for the first message the DPI can settle a flow on: a complete
+    /// `ClientHello` or an HTTP request.
+    pub fn settles(&self) -> bool {
+        self.is_client_hello() || matches!(self, Self::HttpRequest { .. })
+    }
 }
 
 /// Classifies a UDP payload. QUIC CRYPTO data goes into `stream`, which

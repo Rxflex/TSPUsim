@@ -75,6 +75,17 @@ pub enum Trigger {
         /// Minimum payload size.
         #[serde(default)]
         min_len: usize,
+        /// Spare the first flows to a server port and remember it once
+        /// flagged; unset fires on every match.
+        #[serde(default)]
+        repeat: Option<Repeat>,
+    },
+    /// A `ClientHello` that offers Encrypted Client Hello (extension
+    /// 0xfe0d) with a listed outer SNI (net4people/bbs#417).
+    Ech {
+        /// Outer server names that trigger.
+        #[serde(flatten)]
+        domains: DomainSet,
     },
     /// The flow's rate in one direction stayed at or above `rate_bytes` for
     /// `window_secs` whole seconds in a row (upload shaping, `BedolagaBD` B15).
@@ -110,4 +121,19 @@ fn default_quic_port() -> u16 {
 
 fn default_quic_min_len() -> usize {
     1001
+}
+
+/// Memory of the fully encrypted check, measured in December 2026: the
+/// first flows with a random-looking payload to a server port pass, the
+/// next one inside the window is dropped, and the port stays flagged for a
+/// while, each new such flow renewing the flag.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Repeat {
+    /// Matching flows to one server port that pass before the rule acts.
+    pub after: u32,
+    /// Seconds within which those flows are counted.
+    pub window_secs: u64,
+    /// Seconds the server port stays flagged after the rule acts.
+    pub hold_secs: u64,
 }

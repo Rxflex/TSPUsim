@@ -1,6 +1,7 @@
 use super::ban::BanSpec;
 use super::trigger::Trigger;
 use crate::clock::{LocalTime, Weekday, Window};
+use crate::network::Side;
 use ipnet::IpNet;
 use serde::Deserialize;
 
@@ -30,7 +31,8 @@ pub struct Rule {
     /// chosen pair stays blocked (or spared) for hours; 0 draws per flow.
     #[serde(default)]
     pub sticky_secs: u64,
-    /// Only flows to these remote ports; empty means all.
+    /// Only flows to these service ports (the port of the side that
+    /// accepted the connection); empty means all.
     #[serde(default)]
     pub ports: Vec<u16>,
     /// Only flows whose remote address is inside one of these prefixes;
@@ -51,6 +53,9 @@ pub struct Rule {
     /// Also put the remote address on the device's ban list.
     #[serde(default)]
     pub ban: Option<BanSpec>,
+    /// Which side must have opened the flow for the rule to apply.
+    #[serde(default)]
+    pub opened_by: Opener,
 }
 
 impl Rule {
@@ -70,6 +75,32 @@ impl Rule {
 
 fn default_share() -> f64 {
     1.0
+}
+
+/// The side that opened a flow, as a rule condition. In December 2026 the
+/// freeze and the SNI list applied only to flows opened from inside, while
+/// the fully encrypted check applied both ways.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Opener {
+    /// Either side.
+    #[default]
+    Any,
+    /// The subscriber.
+    Local,
+    /// The far end.
+    Remote,
+}
+
+impl Opener {
+    /// Whether a flow opened by `side` qualifies.
+    pub fn allows(self, side: Side) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Local => side == Side::Local,
+            Self::Remote => side == Side::Remote,
+        }
+    }
 }
 
 /// Transport a rule is limited to.

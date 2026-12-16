@@ -23,7 +23,7 @@ use crate::enforce::{PacketContext, Treatment};
 use crate::fragment::{FragmentCache, Released};
 use crate::inspect::{CryptoStream, InspectionBudget};
 use crate::network::Side;
-use crate::packet::{self, FlowKey, Packet, Transport};
+use crate::packet::{self, Endpoint, FlowKey, Packet, Transport};
 use crate::policy::Policy;
 use crate::trace::{Event, EventKind};
 use bans::BanList;
@@ -167,6 +167,7 @@ impl Engine {
         let mut events: Vec<Event> = stale.into_iter().filter_map(|k| self.retire(k, now)).collect();
         self.bans.sweep(now, &mut events);
         self.bursts.sweep(now);
+        self.lottery.sweep(now);
         self.link.tick(now, &mut events);
         let released = self.fragments.sweep(&self.policy.fragments, now, &mut events);
         Sweep { events, released }
@@ -272,11 +273,12 @@ impl Engine {
             last_note: None,
             ban_due: None,
         };
-        let remote = if sender == Side::Local { to } else { from };
+        let remote = Endpoint { ip: if sender == Side::Local { to.ip } else { from.ip }, port: to.port };
         let pair = (p.src.min(p.dst), p.src.max(p.dst));
         let lottery = &mut self.lottery;
         let mut admit = |rule: &crate::policy::Rule| lottery.admit(rule, &mut flow, pair, now, events);
-        let hits = matcher::flow_start_rules(&self.policy, remote, p.flow_key().protocol(), &mut admit);
+        let hits =
+            matcher::flow_start_rules(&self.policy, remote, p.flow_key().protocol(), sender, &mut admit);
         for hit in hits {
             dpi::install(&self.policy, &mut flow, &hit, now, events);
         }

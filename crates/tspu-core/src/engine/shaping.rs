@@ -74,13 +74,14 @@ pub(super) fn observe(
     now: Duration,
     events: &mut Vec<Event>,
 ) {
-    let remote = if sender == Side::Local { p.destination() } else { p.source() };
+    let opener = flow.conn.initiator();
+    let remote = matcher::far_end(p, sender, opener);
     let protocol = p.flow_key().protocol();
     let rules: Vec<&Rule> = policy
         .rules
         .iter()
         .filter(|r| matches!(r.trigger, Trigger::SustainedRate { .. }))
-        .filter(|r| matcher::in_scope(r, protocol, remote))
+        .filter(|r| matcher::in_scope(r, protocol, remote, opener))
         .filter(|r| !flow.enforcements.iter().any(|e| e.rule == r.id))
         .collect();
     let due = flow.meter.roll(&rules, now.as_secs());
