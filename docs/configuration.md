@@ -6,7 +6,7 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 
 | Profile | Models |
 |---|---|
-| `datacenter-2026.toml` | measured from a Russian datacenter in December 2026: silent SNI, Host and QUIC SNI drops, first hello decides, half of random first payloads cut, freeze near 25 KB, a data-only ban |
+| `datacenter-2026.toml` | measured from a Russian datacenter in December 2026: silent SNI, Host and QUIC SNI drops, first hello decides, half of random first payloads cut, freeze after 25 data packets both ways, a data-only ban |
 | `tspu-2022.toml` | IMC 2022: SNI-I, SNI-II, SNI-IV, QUIC v1, IP blocking, measured timeouts |
 | `throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `community-2026.toml` | 2024–2026 reports: 16 KB freeze to hosting, /32 bans, SNI blocks over TCP and QUIC with reassembly |
@@ -219,7 +219,7 @@ enforcer drops it.
 bytes, 148 bytes in all. `openvpn` matches the client's hard reset (opcode
 7 or 10, key id 0) over UDP, or over TCP behind its two-byte length.
 Obfuscated forks such as AmneziaWG change exactly these bytes.
-`bad-handshake`: a TLS handshake record with no readable ClientHello.
+`bad-handshake`: a whole TLS handshake record that is not a ClientHello.
 
 `fully-encrypted` judges only the first payload the client sends in a
 flow, and only when no protocol is recognised in it. The payload counts
@@ -272,7 +272,7 @@ widen_after = 2
 | `drop` | `hold_secs` | every packet drops, the trigger included |
 | `drop-payload` | `hold_secs` | packets with data drop; the TCP handshake and bare ACKs pass |
 | `throttle` | `rate_bytes`, `burst_bytes` (3000), `hold_secs`, `direction` (`both`) | token-bucket policing of `direction`; excess drops, the other direction passes |
-| `freeze-after` | `bytes` or `packets` | the remote side passes up to the budget, then drops for the rest of the flow |
+| `freeze-after` | `bytes` or `packets`, `direction` (`download`) | `direction` passes up to the budget of payload bytes or packets with data, then drops for the rest of the flow; `both` counts and freezes both ways |
 | `block-address` | `allow_icmp` (false) | local packets to the address drop; local replies to connections it opened become RST/ACK |
 
 `hold_secs` is an idle timeout: the block is forgotten once the flow has been

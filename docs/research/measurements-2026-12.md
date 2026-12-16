@@ -1,7 +1,8 @@
 # Measurements from a Russian datacenter, December 2026
 
 One afternoon of probing from a VPS in a Russian datacenter, on
-16 December 2026. The results are in `profiles/datacenter-2026.toml`; this
+16 December 2026, towards public services and towards a server of ours at
+OVH in France. The results are in `profiles/datacenter-2026.toml`; this
 page says how each was measured and what it does and does not show. It is
 one vantage point and one operator, and most numbers come from a handful of
 connections.
@@ -73,30 +74,79 @@ the retransmissions vanished too.
 | zeros | 0 of 8 |
 | `GET` or `POST` request line then random | 0 of 8 |
 | half printable, base64 | 0 of 8 |
-| `16 03 01` (TLS handshake header) then random | 8 of 8 |
+| `16 03 01` (TLS handshake header) then random, port 80 | 8 of 8 |
 | `17 03 03` (TLS application data header) then random | 0 of 8 |
 | ordinary `GET` | 0 of 8 |
 
 About half the random payloads are dropped with no visible pattern by size,
-so the profile uses `share = 0.5` with `min_len = 100`. Six printable bytes
-at the start did not help, unlike in China (Wu et al. 2023), so the model
-no longer exempts them. A request line did help even with garbage after it.
-A record that claims to be a TLS handshake and is not one is always
-dropped, while application data passes: the box reads the TLS header and
-gives up only on a broken hello. The profile adds a `bad-handshake` rule.
+so the profile uses `share = 0.5` with `min_len = 100`; our own server on
+a high port gave the same, 6 of 8 at 100 and at 400 bytes. Six printable
+bytes at the start did not help, unlike in China (Wu et al. 2023), so the
+model no longer exempts them. A request line did help even with garbage
+after it.
+
+The TLS case needed a second look. Six tries each, to both servers:
+
+| First payload | Port 80 | Port 443 | High port |
+|---|---|---|---|
+| whole handshake record, body not a ClientHello | 6 of 6, both servers | 0 of 6 | 0 of 6 |
+| handshake header with a length longer than the segment | 0 of 6 | | 0 of 6 |
+| handshake record that says ClientHello, garbage inside | 0 of 6 | | 0 of 6 |
+
+So the box drops a whole, readable handshake record that is not a
+ClientHello, and only on port 80. A record it cannot finish reading, or a
+hello it cannot parse, passes. The profile has a `bad-handshake` rule
+limited to port 80.
 
 ### Foreign hosting
 
 | Server | Result |
 |---|---|
 | Vultr, Frankfurt | a download stopped after 24,923 bytes of server payload; no RST, the connection hung |
+| our server at OVH, France | every flow froze after about 25 packets with data, see below |
 | OVH (`proof.ovh.net`) | TCP connects on 80 and 443; no payload passes either way |
 | Hetzner | passes with names other than `hetzner.com` |
 | Cloudflare, Selectel | pass |
 
-The Vultr freeze is a single download; the threshold is taken as measured
-and may differ per provider. The OVH address behaves like a ban that keeps
-the handshake: the new `drop-payload` action.
+The `proof.ovh.net` address behaves like a ban that keeps the handshake:
+the new `drop-payload` action.
+
+### What the freeze counts
+
+On our OVH server we could choose the packet sizes, with GRO off on the VPS
+so that the capture showed packets as they arrived.
+
+| Flow | What got through |
+|---|---|
+| download in 1,446-byte segments | the request, then 24 segments (34,704 bytes) |
+| download in 275-byte segments | the request, then 24 segments (6,600 bytes) |
+| upload of 1,400-byte packets, server silent | the request and 24 packets (33,618 bytes) |
+| upload of 300-byte packets, server silent | the request and 24 packets (7,218 bytes) |
+| upload with a reply to every packet | 12 packets each way |
+| UDP datagrams with an echo, high port | 12 each way, then nothing |
+
+The box counts packets that carry data, in both directions together, and
+lets about 25 through whatever their size; then both directions go silent,
+TCP and UDP alike, with no RST. Pure ACKs do not seem to count. The Vultr
+download was not captured; its 24,923 bytes would be 24 segments of
+about 1,040 bytes, so it may be the same count. In the profile:
+`freeze-after` with `packets = 25` and `direction = "both"`.
+
+### VPN handshakes over UDP
+
+To three UDP ports of our server (a high port, 51821 and 1194), each tried
+three times, with the server answering in kind:
+
+| Exchange | Result |
+|---|---|
+| WireGuard initiation (148 bytes, type 1) and response (92 bytes, type 2), then 8 transport packets | passes |
+| OpenVPN hard reset v2 and server reset, then 8 data packets | passes |
+| AmneziaWG-style initiation with a random header | passes |
+| random datagrams of 100 and 600 bytes | pass |
+| OpenVPN hard reset over TCP | passes |
+
+On this line nothing blocks VPN handshakes by signature, so the profile
+has no `vpn-handshake` rule. Residential and mobile lines may differ.
 
 ### Not seen
 
@@ -109,10 +159,9 @@ has no `hello-burst` rule.
 
 These need a foreign server under our control and were left out:
 
-- WireGuard, OpenVPN and random payloads over UDP;
-- the freeze threshold on more providers, and whether it counts bytes or
-  packets;
-- ECH, and handshake bursts with a browser fingerprint.
+- the freeze on more providers, and which networks it covers;
+- ECH, and handshake bursts with a browser fingerprint;
+- the same tests from a residential or mobile line.
 
 ## What changed in the model
 
@@ -122,4 +171,6 @@ These need a foreign server under our control and were left out:
 - The `bad-handshake` protocol: a TLS handshake record with no readable
   ClientHello.
 - The `drop-payload` action.
+- `direction` on `freeze-after`, and its packet budget counts only packets
+  with data.
 - `profiles/datacenter-2026.toml`.

@@ -12,8 +12,10 @@ project uses [Semantic Versioning](https://semver.org/).
   `datacenter-2026.toml` built from them.
 - The `drop-payload` action: the TCP handshake passes, packets with data
   drop, as seen on a banned hosting address.
-- The `bad-handshake` protocol: a TLS handshake record without a readable
-  ClientHello, dropped every time in the measurements.
+- The `bad-handshake` protocol: a whole TLS handshake record that is not a
+  ClientHello, dropped every time on port 80 in the measurements.
+- `direction` on `freeze-after`: `both` counts and freezes both ways, as
+  measured (about 25 packets with data, TCP and UDP alike).
 - The TSPU of late 2026: `profiles/base/tspu-2026.toml` with
   `tspu-2026-fixed` and `tspu-2026-mobile` on top, every rule cited, and
   `docs/research/tspu-2026.md` on the evidence and what is left out. The
@@ -102,6 +104,7 @@ project uses [Semantic Versioning](https://semver.org/).
 - `fully-encrypted` no longer exempts six printable bytes at the start, and
   an HTTP request line followed by unparsable headers counts as HTTP; both
   follow the December 2026 measurements.
+- The packet budget of `freeze-after` counts only packets with data.
 - Every address rule that matches a new flow applies, not only the first,
   so whitelist mode stacks with the hosting freeze.
 - The lab queues packets before routing, so TTL-1 fakes reach the model.

@@ -135,7 +135,7 @@ Behaviour lives in profiles, not environment variables:
 |---|---|
 | `profiles/tspu-2026-fixed.toml` | the late-2026 box on home internet: SNI, QUIC SNI, ECH, fingerprints with bans, VPN handshakes, fully encrypted traffic, handshake bursts, 16 KB freeze, volume policing, upload shaping |
 | `profiles/tspu-2026-mobile.toml` | the same core on mobile data: whitelist mode with an SNI allow list, Hello cut on TCP/443, UDP cut |
-| `profiles/datacenter-2026.toml` | measured from a Russian datacenter in December 2026: silent SNI, Host and QUIC SNI drops, first hello decides, half of random first payloads cut, 25 KB freeze, data-only ban |
+| `profiles/datacenter-2026.toml` | measured from a Russian datacenter in December 2026: silent SNI, Host and QUIC SNI drops, first hello decides, half of random first payloads cut, freeze after 25 data packets both ways, data-only ban |
 | `profiles/tspu-2022.toml` | IMC 2022: SNI-I/II/IV, QUIC v1, IP blocking, measured timeouts |
 | `profiles/throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `profiles/community-2026.toml` | 16 KB freeze to hosting, /32 bans, SNI blocks over TCP and QUIC with reassembly |

@@ -43,9 +43,9 @@ waves, hoster rate limits and CDN account bans. Sources:
 
 ## Open questions
 
-- Freeze: bytes or packets, and per direction or both? One download from a
-  Russian datacenter stopped at 24,923 bytes
-  ([measurements-2026-12.md](measurements-2026-12.md)).
+- Freeze: bytes or packets, and per direction or both? From one Russian
+  datacenter: about 25 packets with data, both directions together, any
+  size ([measurements-2026-12.md](measurements-2026-12.md)).
 - Whitelist: pure L3, or can a listed SNI exempt an address?
 - Ban trigger: traffic volume, protocol detection or SNI mismatch?
 - Is the TCP/UDP policy per operator or pushed centrally?
