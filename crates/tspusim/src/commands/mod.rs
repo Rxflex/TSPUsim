@@ -35,10 +35,14 @@ fn load(path: &Path) -> Result<Policy> {
 }
 
 impl Totals {
-    /// Counts one verdict.
+    /// Counts one final verdict; a held packet is counted when released.
     pub fn count(&mut self, verdict: &Verdict) {
+        if *verdict == Verdict::Hold {
+            return;
+        }
         self.packets += 1;
         match verdict {
+            Verdict::Hold => {}
             Verdict::Accept => self.accepted += 1,
             Verdict::Drop => self.dropped += 1,
             Verdict::Replace(_) => self.rewritten += 1,

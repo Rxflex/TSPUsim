@@ -8,14 +8,17 @@
 //! rule in a profile names the source it reproduces.
 
 pub mod conntrack;
+pub mod device;
 pub mod enforce;
 pub mod engine;
+pub mod fragment;
 pub mod inspect;
 pub mod network;
 pub mod packet;
 pub mod policy;
 pub mod trace;
 
-pub use engine::{Decision, Engine, Verdict};
+pub use engine::{Decision, Engine, Sweep, Verdict};
+pub use fragment::Released;
 pub use policy::{Policy, PolicyError};
 pub use trace::{Event, EventKind};

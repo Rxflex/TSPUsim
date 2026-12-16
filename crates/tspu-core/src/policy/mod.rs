@@ -9,6 +9,8 @@ pub use domain::{DomainSet, MatchMode};
 pub use rule::{Action, Condition, Rule, Trigger};
 pub use settings::{ConntrackTimeouts, DecideOn, InspectionSettings};
 
+use crate::device::DeviceSettings;
+use crate::fragment::FragmentSettings;
 use crate::network::NetworkMap;
 use ipnet::IpNet;
 use serde::Deserialize;
@@ -68,6 +70,10 @@ struct ProfileFile {
     inspection: InspectionSettings,
     #[serde(default)]
     conntrack: ConntrackTimeouts,
+    #[serde(default)]
+    fragments: FragmentSettings,
+    #[serde(default)]
+    device: DeviceSettings,
     #[serde(default, rename = "rule")]
     rules: Vec<Rule>,
     #[serde(default)]
@@ -91,6 +97,10 @@ pub struct Policy {
     pub inspection: InspectionSettings,
     /// Connection tracker timeouts.
     pub conntrack: ConntrackTimeouts,
+    /// IP fragment handling.
+    pub fragments: FragmentSettings,
+    /// Capacity and exemptions of the box.
+    pub device: DeviceSettings,
     /// Behaviours, in evaluation order.
     pub rules: Vec<Rule>,
     /// Sources cited by rules.
@@ -119,6 +129,8 @@ impl Policy {
             network: NetworkMap::new(file.network.local),
             inspection: file.inspection,
             conntrack: file.conntrack,
+            fragments: file.fragments,
+            device: file.device,
             rules: file.rules,
             references: file.references,
         };

@@ -23,6 +23,16 @@ pub enum EventKind {
     Expired,
     /// A packet the device could not parse.
     Malformed,
+    /// The device started buffering an IP fragment queue.
+    FragmentHeld,
+    /// A complete fragment queue was forwarded.
+    FragmentReleased,
+    /// A fragment queue was discarded.
+    FragmentDropped,
+    /// The device went over or came back under its capacity.
+    Overload,
+    /// Traffic on the exemption list passed unfiltered.
+    Exempt,
 }
 
 /// One line of the explanation stream.

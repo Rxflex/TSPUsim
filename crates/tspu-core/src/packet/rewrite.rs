@@ -1,4 +1,4 @@
-use etherparse::{IpHeaders, TcpHeader, TcpSlice};
+use etherparse::{IpHeaders, Ipv4Header, TcpHeader, TcpSlice};
 
 /// Rewrites a TCP packet the way TSPU does for SNI-I and IP blocking: the
 /// payload is cut off and the flags become RST/ACK, while addresses, TTL,
@@ -29,5 +29,17 @@ pub fn to_rst_ack(raw: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(ip.header_len() + header.header_len());
     ip.write(&mut out).ok()?;
     header.write(&mut out).ok()?;
+    Some(out)
+}
+
+/// Copies an IPv4 packet with its TTL set to `ttl` and the header checksum
+/// recomputed. Returns `None` for anything that is not IPv4.
+pub fn with_ttl(raw: &[u8], ttl: u8) -> Option<Vec<u8>> {
+    let (mut header, rest) = Ipv4Header::from_slice(raw).ok()?;
+    header.time_to_live = ttl;
+    header.header_checksum = header.calc_header_checksum();
+    let mut out = Vec::with_capacity(raw.len());
+    header.write(&mut out).ok()?;
+    out.extend_from_slice(rest);
     Some(out)
 }

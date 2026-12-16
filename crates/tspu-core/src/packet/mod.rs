@@ -6,7 +6,7 @@ mod rewrite;
 
 pub use decoder::{DecodeError, decode};
 pub use flow_key::{Endpoint, FlowKey, Protocol};
-pub use rewrite::to_rst_ack;
+pub use rewrite::{to_rst_ack, with_ttl};
 
 use std::net::IpAddr;
 

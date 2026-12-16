@@ -1,8 +1,9 @@
 use crate::cli::Format;
 use crate::report::{self, RunInfo, Totals};
 use anyhow::{Context, Result};
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
-use tspu_core::{Engine, Policy, Verdict};
+use tspu_core::{Engine, Policy, Released, Verdict};
 
 const SWEEP_EVERY: Duration = Duration::from_secs(1);
 
@@ -27,26 +28,53 @@ impl Inline {
         let mut totals = Totals::default();
         let start = Instant::now();
         let mut last_sweep = Duration::ZERO;
+        let mut held: HashMap<u64, nfq::Message> = HashMap::new();
         loop {
-            let mut msg = q.recv().context("NFQUEUE receive failed")?;
+            let msg = q.recv().context("NFQUEUE receive failed")?;
             let now = start.elapsed();
             let decision = engine.process(msg.get_payload(), now);
             decision.events.iter().for_each(|e| reporter.event(e));
-            totals.count(&decision.verdict);
-            match decision.verdict {
-                Verdict::Accept => msg.set_verdict(nfq::Verdict::Accept),
-                Verdict::Drop => msg.set_verdict(nfq::Verdict::Drop),
-                Verdict::Replace(bytes) => {
-                    msg.set_payload(bytes);
-                    msg.set_verdict(nfq::Verdict::Accept);
-                }
+            if decision.verdict == Verdict::Hold {
+                held.insert(decision.id, msg);
+            } else {
+                totals.count(&decision.verdict);
+                give(&mut q, msg, decision.verdict)?;
             }
-            q.verdict(msg).context("NFQUEUE verdict failed")?;
+            release(&mut q, &mut held, decision.released, &mut totals)?;
             if now.saturating_sub(last_sweep) >= SWEEP_EVERY {
                 last_sweep = now;
-                engine.sweep(now).iter().for_each(|e| reporter.event(e));
+                let sweep = engine.sweep(now);
+                sweep.events.iter().for_each(|e| reporter.event(e));
+                release(&mut q, &mut held, sweep.released, &mut totals)?;
                 engine.clear_finished();
             }
         }
     }
+}
+
+fn release(
+    q: &mut nfq::Queue,
+    held: &mut HashMap<u64, nfq::Message>,
+    released: Vec<Released>,
+    totals: &mut Totals,
+) -> Result<()> {
+    for r in released {
+        if let Some(msg) = held.remove(&r.id) {
+            totals.count(&r.verdict);
+            give(q, msg, r.verdict)?;
+        }
+    }
+    Ok(())
+}
+
+fn give(q: &mut nfq::Queue, mut msg: nfq::Message, verdict: Verdict) -> Result<()> {
+    match verdict {
+        Verdict::Accept => msg.set_verdict(nfq::Verdict::Accept),
+        Verdict::Drop | Verdict::Hold => msg.set_verdict(nfq::Verdict::Drop),
+        Verdict::Replace(bytes) => {
+            msg.set_payload(bytes);
+            msg.set_verdict(nfq::Verdict::Accept);
+        }
+    }
+    q.verdict(msg).context("NFQUEUE verdict failed")
 }

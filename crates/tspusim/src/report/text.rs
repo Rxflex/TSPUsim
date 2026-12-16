@@ -49,5 +49,10 @@ fn kind(k: EventKind) -> &'static str {
         EventKind::Enforced => "ENFORCED",
         EventKind::Expired => "forgotten",
         EventKind::Malformed => "unparsed",
+        EventKind::FragmentHeld => "fragments held",
+        EventKind::FragmentReleased => "fragments out",
+        EventKind::FragmentDropped => "FRAGMENTS DROPPED",
+        EventKind::Overload => "OVERLOAD",
+        EventKind::Exempt => "exempt",
     }
 }

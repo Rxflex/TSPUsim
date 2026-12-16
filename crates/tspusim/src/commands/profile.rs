@@ -1,4 +1,5 @@
 use tspu_core::Policy;
+use tspu_core::device::Overload;
 use tspu_core::policy::{Action, Condition, DecideOn, Trigger};
 
 /// Prints a profile's rules in plain language.
@@ -16,9 +17,10 @@ pub fn describe(p: &Policy) {
     );
     let t = &p.conntrack;
     println!(
-        "Timeouts: SYN-SENT {} s, SYN-RECEIVED {} s, ESTABLISHED {} s, closing {} s, datagram {} s.\n",
+        "Timeouts: SYN-SENT {} s, SYN-RECEIVED {} s, ESTABLISHED {} s, closing {} s, datagram {} s.",
         t.syn_sent, t.syn_received, t.established, t.closing, t.datagram
     );
+    device(p);
     for rule in &p.rules {
         println!("[{}] {}", rule.id, rule.title);
         println!("  when:    {}", trigger(&rule.trigger, rule.when));
@@ -27,6 +29,27 @@ pub fn describe(p: &Policy) {
             println!("  source:  {} <{}>", r.title, r.url);
         }
     }
+}
+
+fn device(p: &Policy) {
+    let frag = &p.fragments;
+    if frag.buffer {
+        println!(
+            "Fragments: buffered until the last arrives, at most {}, kept {} s; TTL rewrite {}.",
+            frag.max_fragments,
+            frag.timeout_secs,
+            if frag.ttl_rewrite { "on" } else { "off" }
+        );
+    } else {
+        println!("Fragments: passed through at once.");
+    }
+    let dev = &p.device;
+    let capacity = match (dev.capacity_pps, dev.overload) {
+        (0, _) => "unlimited".to_owned(),
+        (n, Overload::FailOpen) => format!("{n} packets/s, then fail-open"),
+        (n, Overload::FailClosed) => format!("{n} packets/s, then fail-closed"),
+    };
+    println!("Device: capacity {capacity}; {} exempt prefix(es).\n", dev.exempt.len());
 }
 
 fn trigger(t: &Trigger, when: Condition) -> String {

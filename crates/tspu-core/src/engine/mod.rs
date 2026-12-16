@@ -9,14 +9,16 @@ mod narrate;
 pub use flow::{FlowStats, FlowSummary};
 
 use crate::conntrack::{ConnState, Connection};
+use crate::device::{Admission, Load, Overload};
 use crate::enforce::{PacketContext, Treatment};
+use crate::fragment::{FragmentCache, Released};
 use crate::inspect::InspectionBudget;
 use crate::network::Side;
 use crate::packet::{self, FlowKey, Packet, Transport};
 use crate::policy::Policy;
 use crate::trace::{Event, EventKind};
 use flow::Flow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 /// What to do with a packet.
@@ -28,15 +30,30 @@ pub enum Verdict {
     Drop,
     /// Forward these bytes instead (a rewritten packet).
     Replace(Vec<u8>),
+    /// Keep the packet; its verdict comes later as a [`Released`] entry.
+    Hold,
 }
 
 /// The verdict for one packet and the events it caused.
 #[derive(Debug, Clone)]
 pub struct Decision {
+    /// Id of the packet, used to match a later release.
+    pub id: u64,
     /// What to do with the packet.
     pub verdict: Verdict,
     /// Explanations, in order.
     pub events: Vec<Event>,
+    /// Packets held earlier that this packet settled.
+    pub released: Vec<Released>,
+}
+
+/// What a periodic sweep changed.
+#[derive(Debug, Clone, Default)]
+pub struct Sweep {
+    /// Explanations, in order.
+    pub events: Vec<Event>,
+    /// Held packets that now have a verdict.
+    pub released: Vec<Released>,
 }
 
 /// A modelled TSPU device.
@@ -45,12 +62,24 @@ pub struct Engine {
     policy: Policy,
     flows: HashMap<FlowKey, Flow>,
     finished: Vec<FlowSummary>,
+    fragments: FragmentCache,
+    load: Load,
+    exempt_seen: HashSet<FlowKey>,
+    next_id: u64,
 }
 
 impl Engine {
     /// Builds a device from a validated profile.
     pub fn new(policy: Policy) -> Self {
-        Self { policy, flows: HashMap::new(), finished: Vec::new() }
+        Self {
+            policy,
+            flows: HashMap::new(),
+            finished: Vec::new(),
+            fragments: FragmentCache::default(),
+            load: Load::default(),
+            exempt_seen: HashSet::new(),
+            next_id: 0,
+        }
     }
 
     /// The profile in use.
@@ -60,16 +89,33 @@ impl Engine {
 
     /// Processes one raw IP packet seen at time `now`.
     pub fn process(&mut self, raw: &[u8], now: Duration) -> Decision {
+        let id = self.next_id;
+        self.next_id += 1;
         let mut events = Vec::new();
-        let verdict = match packet::decode(raw) {
-            Ok(p) if p.fragmented => Verdict::Accept,
-            Ok(p) => self.handle(&p, now, &mut events),
-            Err(e) => {
-                events.push(Event::new(now, "-", EventKind::Malformed, format!("{e}; passed unparsed")));
-                Verdict::Accept
-            }
+        let mut released = Vec::new();
+        let verdict = match self.load.admit(&self.policy.device, now, &mut events) {
+            Admission::Overloaded(Overload::FailOpen) => Verdict::Accept,
+            Admission::Overloaded(Overload::FailClosed) => Verdict::Drop,
+            Admission::Filter => match packet::decode(raw) {
+                Ok(p) if self.policy.device.exempts(p.src, p.dst) => self.exempt(&p, now, &mut events),
+                Ok(p) if p.fragmented => {
+                    let out = self.fragments.handle(&self.policy.fragments, id, raw, now, &mut events);
+                    released = out.released;
+                    out.verdict
+                }
+                Ok(p) => self.handle(&p, now, &mut events),
+                Err(e) => {
+                    events.push(Event::new(now, "-", EventKind::Malformed, format!("{e}; passed unparsed")));
+                    Verdict::Accept
+                }
+            },
         };
-        Decision { verdict, events }
+        Decision { id, verdict, events, released }
+    }
+
+    /// How many packets wait in fragment queues.
+    pub fn held(&self) -> usize {
+        self.fragments.held()
     }
 
     /// Summaries of all flows, finished first, then the ones still tracked.
@@ -77,12 +123,15 @@ impl Engine {
         self.finished.iter().cloned().chain(self.flows.values().map(Flow::summary)).collect()
     }
 
-    /// Forgets flows idle past their timeouts and returns the events.
-    pub fn sweep(&mut self, now: Duration) -> Vec<Event> {
+    /// Forgets flows idle past their timeouts and discards stale fragment
+    /// queues.
+    pub fn sweep(&mut self, now: Duration) -> Sweep {
         let timeouts = &self.policy.conntrack;
         let stale: Vec<FlowKey> =
             self.flows.iter().filter(|(_, f)| f.expired(now, timeouts)).map(|(k, _)| *k).collect();
-        stale.into_iter().filter_map(|k| self.retire(k, now)).collect()
+        let mut events: Vec<Event> = stale.into_iter().filter_map(|k| self.retire(k, now)).collect();
+        let released = self.fragments.sweep(&self.policy.fragments, now, &mut events);
+        Sweep { events, released }
     }
 
     /// Drops the summaries of finished flows, to bound memory in long runs.
@@ -94,6 +143,19 @@ impl Engine {
         let flow = self.flows.remove(&key)?;
         self.finished.push(flow.summary());
         Some(Event::new(now, &flow.label, EventKind::Expired, "idle timeout: the device forgot this flow"))
+    }
+
+    fn exempt(&mut self, p: &Packet<'_>, now: Duration, events: &mut Vec<Event>) -> Verdict {
+        if self.exempt_seen.insert(p.flow_key()) {
+            let label = format!("{} {} → {}", p.flow_key().protocol(), p.source(), p.destination());
+            events.push(Event::new(
+                now,
+                &label,
+                EventKind::Exempt,
+                "address on the exemption list: not filtered",
+            ));
+        }
+        Verdict::Accept
     }
 
     fn handle(&mut self, p: &Packet<'_>, now: Duration, events: &mut Vec<Event>) -> Verdict {
