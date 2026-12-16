@@ -4,7 +4,9 @@ use std::path::Path;
 use tspu_core::{Policy, PolicyError};
 
 /// Path under `profiles/` and contents of every shipped profile.
-pub const SHIPPED: [(&str, &str); 14] = [
+pub const SHIPPED: [(&str, &str); 17] = [
+    ("tspu-2026-fixed.toml", include_str!("../../../profiles/tspu-2026-fixed.toml")),
+    ("tspu-2026-mobile.toml", include_str!("../../../profiles/tspu-2026-mobile.toml")),
     ("tspu-2022.toml", include_str!("../../../profiles/tspu-2022.toml")),
     ("community-2026.toml", include_str!("../../../profiles/community-2026.toml")),
     ("hello-cut-2026.toml", include_str!("../../../profiles/hello-cut-2026.toml")),
@@ -18,6 +20,7 @@ pub const SHIPPED: [(&str, &str); 14] = [
     ("asymmetric-2022.toml", include_str!("../../../profiles/asymmetric-2022.toml")),
     ("faulty-link.toml", include_str!("../../../profiles/faulty-link.toml")),
     ("overload-2026.toml", include_str!("../../../profiles/overload-2026.toml")),
+    ("base/tspu-2026.toml", include_str!("../../../profiles/base/tspu-2026.toml")),
     ("base/mobile-2026.toml", include_str!("../../../profiles/base/mobile-2026.toml")),
 ];
 

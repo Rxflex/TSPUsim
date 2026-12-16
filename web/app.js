@@ -11,6 +11,8 @@ const PRESETS = {
   split: { profile: "tspu-2022.toml", sni: "instagram.com", carrier: "tcp", server: "198.51.100.7", split: 100, fake_sni: "", post_quantum: true, server_bytes: 32768 },
   quic: { profile: "community-2026.toml", sni: "x.com", carrier: "quic", server: "203.0.113.10", split: 0, fake_sni: "www.google.com", post_quantum: false, server_bytes: 8192 },
   hosting: { profile: "community-2026.toml", sni: "example.org", carrier: "tcp", server: "198.51.100.7", split: 0, fake_sni: "", post_quantum: false, server_bytes: 65536 },
+  bridge: { profile: "tspu-2026-mobile.toml", sni: "ok.ru", carrier: "tcp", server: "203.0.113.66", split: 0, fake_sni: "", post_quantum: true, server_bytes: 65536 },
+  mobile: { profile: "tspu-2026-mobile.toml", sni: "example.org", carrier: "tcp", server: "203.0.113.66", split: 0, fake_sni: "", post_quantum: true, server_bytes: 65536 },
 };
 
 let shipped = [];

@@ -1,0 +1,64 @@
+# Home internet (fixed line) in late 2026, on the shared 2026 core. Home
+# networks have no whitelist mode; reports from them are about long VPN
+# sessions stalling, servers banned for their traffic and uploads shaped.
+
+[profile]
+name = "tspu-2026-fixed"
+description = "2026 core plus volume policing with delayed bans and upload shaping, for home internet"
+extends = "base/tspu-2026.toml"
+access = "fixed"
+
+[references.stall]
+title = "net4people/bbs#546: VLESS Reality stalls on Russian home ISPs"
+url = "https://github.com/net4people/bbs/issues/546"
+note = "tunnels on TCP/443 stall sooner the more traffic they carry; reconnecting works after about 60 s"
+
+[references.autoban]
+title = "net4people/bbs#671: mass automatic bans of hosting addresses"
+url = "https://github.com/net4people/bbs/issues/671"
+note = "waves in August and September 2026; bans reach all regions in about 12 h and expire after 4-5 days; some TCP only"
+
+[references.upload]
+title = "Bedolaga Social Club knowledge base: chronology and regional reports"
+url = "https://github.com/Rxflex/BedolagaBD/tree/main/docs"
+note = "B15 upload shaping: sustained 300-500 Mbit/s for about 10 min capped to 200 Mbit/s"
+
+# A heavy TCP/443 download from small foreign hosting stalls the flow for
+# 60 s and, half a day later, bans the server for 4.5 days (TCP only, pings
+# still answer). The thresholds are stand-ins: neither report gives one.
+[[rule]]
+id = "volume-policing"
+title = "Heavy tunnel stalled, server banned later"
+reference = "autoban"
+transport = "tcp"
+ports = [443]
+remote = ["198.51.100.128/25"]
+[rule.trigger]
+kind = "sustained-rate"
+direction = "download"
+rate_bytes = 1000000
+window_secs = 120
+[rule.action]
+kind = "drop"
+hold_secs = 60
+[rule.ban]
+after_secs = 43200
+secs = 388800
+transport = "tcp"
+allow_icmp = true
+
+[[rule]]
+id = "upload-cap"
+title = "Sustained upload capped"
+reference = "upload"
+[rule.trigger]
+kind = "sustained-rate"
+direction = "upload"
+rate_bytes = 37500000
+window_secs = 600
+[rule.action]
+kind = "throttle"
+direction = "upload"
+rate_bytes = 25000000
+burst_bytes = 2500000
+hold_secs = 300

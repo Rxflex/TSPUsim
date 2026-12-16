@@ -1,0 +1,79 @@
+# Mobile data in late 2026, on the shared 2026 core. Most sessions run in
+# whitelist mode, where only listed Russian networks answer and, on them,
+# only listed server names get past 16 KB. Outside whitelist mode the
+# ClientHello on TCP/443 is cut for part of the connections and UDP to
+# foreign hosting is cut.
+
+[profile]
+name = "tspu-2026-mobile"
+description = "2026 core plus whitelist mode for most sessions, an SNI allow list, Hello cut on TCP/443 and UDP cut"
+extends = "base/tspu-2026.toml"
+access = "mobile"
+
+[references.vigo]
+title = "Comss.ru on Vigo data: whitelist mode in mobile sessions, August 2026"
+url = "https://www.comss.ru/page.php?id=21504"
+note = "about 69.5% of mobile sessions in central Russia ran in whitelist mode"
+
+[references.allowsni]
+title = "Habr 1008164: scanning the mobile whitelist"
+url = "https://habr.com/ru/articles/1008164/"
+note = "the same address passes with a listed SNI and freezes at about 16,101 bytes with another; about 1,000 domains pass"
+
+[references.kb-mobile]
+title = "Bedolaga Social Club knowledge base: chronology, October-December 2026"
+url = "https://github.com/Rxflex/BedolagaBD/tree/main/docs/08-%D1%85%D1%80%D0%BE%D0%BD%D0%BE%D0%BB%D0%BE%D0%B3%D0%B8%D1%8F"
+note = "ClientHello cut on TCP/443 from 26 October; Beeline and MTS cut UDP in late November; ports 8443, 22 and 993 survive"
+
+# A session is in whitelist mode about 70% of the time. The draw is per
+# client and server pair and kept for an hour, a stand-in for the base
+# station and time of day that decide it in reality.
+[[rule]]
+id = "whitelist"
+title = "Whitelist mode"
+reference = "vigo"
+share = 0.7
+sticky_secs = 3600
+[rule.trigger]
+kind = "outside"
+subnets = ["203.0.113.0/24"]
+[rule.action]
+kind = "drop"
+hold_secs = 420
+
+[[rule]]
+id = "sni-allow"
+title = "SNI allow list on whitelisted networks"
+reference = "allowsni"
+remote = ["203.0.113.0/24"]
+[rule.trigger]
+kind = "sni-outside"
+domains = ["ok.ru", "vk.com", "vk.ru", "max.ru", "yandex.ru", "ya.ru", "mail.ru", "gosuslugi.ru", "ozon.ru", "wildberries.ru"]
+[rule.action]
+kind = "freeze-after"
+bytes = 16101
+
+[[rule]]
+id = "hello-cut"
+title = "ClientHello cut on TCP/443"
+reference = "kb-mobile"
+transport = "tcp"
+ports = [443]
+share = 0.3
+[rule.trigger]
+kind = "client-hello"
+[rule.action]
+kind = "drop"
+hold_secs = 60
+
+[[rule]]
+id = "udp-cut"
+title = "UDP to foreign hosting cut"
+reference = "kb-mobile"
+transport = "udp"
+[rule.trigger]
+kind = "destination"
+subnets = ["198.51.100.0/24"]
+[rule.action]
+kind = "drop"
+hold_secs = 120
