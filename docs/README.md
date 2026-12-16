@@ -1,0 +1,14 @@
+# Documentation
+
+**English** · [Русский](README.ru.md)
+
+| Page | Covers |
+|---|---|
+| [getting-started.md](getting-started.md) | build, test, analyse a capture |
+| [lab.md](lab.md) | the namespace lab and bypass probes |
+| [configuration.md](configuration.md) | profile format, triggers, actions |
+| [architecture.md](architecture.md) | crates, modules, packet path |
+| [research/papers.md](research/papers.md) | published measurements and how each is modelled |
+| [research/community-reports.md](research/community-reports.md) | 2024–2026 field reports and circumvention methods |
+| [roadmap.md](roadmap.md) | behaviours not modelled yet |
+| [adr/](adr/) | architecture decisions |

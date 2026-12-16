@@ -1,0 +1,118 @@
+# Profiles
+
+A profile is a TOML file that describes one modelled device: who the
+subscribers are, how far the DPI looks, how long the tracker remembers, and
+the behaviours (rules). The shipped profiles are in `profiles/`:
+
+| Profile | Models |
+|---|---|
+| `tspu-2022.toml` | IMC 2022: SNI-I, SNI-II, SNI-IV, QUIC v1, IP blocking, measured timeouts |
+| `throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
+| `community-2026.toml` | 2024–2026 reports: 16 KB freeze to hosting, /32 bans, SNI blocks with reassembly |
+| `whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
+
+`tspusim profile <file>` validates a profile and prints it in plain language.
+
+## Sections
+
+### `[profile]`
+
+| Key | Type | Meaning |
+|---|---|---|
+| `name` | string | short name, shown in reports |
+| `description` | string | what the profile models |
+
+### `[network]`
+
+| Key | Type | Meaning |
+|---|---|---|
+| `local` | list of CIDR | subscriber prefixes; every other address is remote |
+
+### `[inspection]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `window` | `8` | payload packets inspected per flow |
+| `unknown_abort_bytes` | `100` | an unrecognised payload longer than this stops inspection |
+| `inspect_remote` | `false` | also inspect packets from the remote side |
+| `local_initiator_only` | `true` | only flows opened by the local side can trigger |
+| `reassembly_bytes` | `0` | join segments to complete a TLS record up to this size; `0` is off |
+
+### `[conntrack]` (seconds)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `syn_sent` | `60` | after the first SYN |
+| `syn_received` | `105` | after the answer or a second SYN |
+| `established` | `480` | after the handshake |
+| `closing` | `10` | after FIN or RST (assumed) |
+| `datagram` | `120` | UDP and other protocols (assumed) |
+
+### `[references.<key>]`
+
+| Key | Meaning |
+|---|---|
+| `title` | paper, report or thread |
+| `url` | where to read it |
+| `note` | the section or detail used |
+
+### `[[rule]]`
+
+| Key | Meaning |
+|---|---|
+| `id` | unique id, shown in events |
+| `title` | name of the behaviour |
+| `reference` | a key of `[references]` |
+| `when` | `normal` (default), `role-confused` or `always` |
+| `trigger` | table with `kind`, see below |
+| `action` | table with `kind`, see below |
+
+Rules are checked in file order; the first matching DPI rule fires. Flow-start
+rules (`destination`, `outside`) and one DPI rule can apply to the same flow.
+
+## Triggers
+
+| `kind` | Keys | Fires when |
+|---|---|---|
+| `sni` | `domains`, `match` | a ClientHello's SNI matches |
+| `http-host` | `domains`, `match` | an HTTP request's `Host` matches |
+| `quic-v1` | `port` (443), `min_len` (1001) | a UDP payload to `port` starts with a QUIC v1 long header and is at least `min_len` bytes |
+| `destination` | `subnets`, `ports` | a flow opens with the remote address in `subnets` (and port in `ports`, if set) |
+| `outside` | `subnets` | a flow opens with the remote address in none of `subnets` |
+
+`match` is `suffix` (default: the domain and its subdomains), `exact` or
+`substring`.
+
+## Actions
+
+| `kind` | Keys | Effect |
+|---|---|---|
+| `rst-response` | `hold_secs` | remote TCP packets lose their payload and become RST/ACK; remote UDP drops; local packets pass |
+| `drop-after` | `packets`, `hold_secs` | that many more packets pass, then all drop |
+| `drop` | `hold_secs` | every packet drops, the trigger included |
+| `throttle` | `rate_bytes`, `burst_bytes` (3000), `hold_secs` | token-bucket policing over both directions; excess drops |
+| `freeze-after` | `bytes` or `packets` | the remote side passes up to the budget, then drops for the rest of the flow |
+| `block-address` | `allow_icmp` (false) | local packets to the address drop; local replies to connections it opened become RST/ACK |
+
+`hold_secs` is an idle timeout: the block is forgotten once the flow has been
+quiet that long.
+
+## Example
+
+```toml
+[profile]
+name = "my-isp"
+
+[network]
+local = ["10.0.0.0/8"]
+
+[[rule]]
+id = "sni-block"
+title = "SNI block"
+[rule.trigger]
+kind = "sni"
+domains = ["example.org"]
+[rule.action]
+kind = "rst-response"
+hold_secs = 75
+```

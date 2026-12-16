@@ -1,0 +1,154 @@
+<div align="center">
+
+<img src="docs/assets/banner.svg" alt="TSPUsim" width="100%">
+
+[English](README.md) · **Русский**
+
+[![CI](https://img.shields.io/github/actions/workflow/status/Rxflex/TSPUsim/ci.yml?branch=main&label=CI)](https://github.com/Rxflex/TSPUsim/actions)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+[![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange)](https://www.rust-lang.org/)
+
+TSPUsim — открытая исследовательская модель ТСПУ, систем глубокой
+инспекции трафика, которые обязаны ставить российские провайдеры. Она
+прогоняет дампы трафика или встаёт в разрыв живого трафика и для каждого
+пакета показывает, что видит устройство, какое правило срабатывает и что
+происходит дальше: подмена ответа на RST, дропы, замедление, заморозка
+после 16 КБ или режим белых списков. Каждое поведение взято из
+опубликованных измерений или наблюдений сообщества, поэтому исследователи,
+разработчики средств обхода и просто любопытные могут разобраться, почему
+что-то блокируется, и проверить способ обхода без российского подключения.
+
+</div>
+
+## Оглавление
+
+- [Возможности](#возможности)
+- [Быстрый старт](#быстрый-старт)
+- [Использование](#использование)
+- [Конфигурация](#конфигурация)
+- [Структура проекта](#структура-проекта)
+- [Документация](#документация)
+- [Как внести вклад](#как-внести-вклад)
+- [Лицензия](#лицензия)
+
+## Возможности
+
+- **Поведение с источниками:** SNI-I…IV, блокировка QUIC v1, блокировка по
+  IP и измеренные таймауты из статей IMC 2021/2022, а также заморозка, баны
+  по /32 и белые списки 2024–2026 годов из наблюдений сообщества; у каждого
+  правила указан источник.
+- **Объяснения, а не только вердикты:** хронология того, что разобрал DPI,
+  почему он сдался или сработал и что стало с каждым пакетом.
+- **Дампы на входе и на выходе:** прогон pcap и pcapng и запись трафика в
+  том виде, в каком он вышел бы из устройства, для сравнения в Wireshark.
+- **Живой стенд:** три сетевых неймспейса и NFQUEUE ставят модель перед
+  настоящими curl, браузерами и прокси-клиентами на любой Linux-машине.
+- **Проверка обходов:** `lab/probe.py` меняет форму настоящего ClientHello
+  (дробление по TCP-сегментам, по TLS-записям, мусор в начале) и
+  показывает, какую слабость DPI использует каждый приём.
+- **Редактируемые профили:** устройства описаны в TOML; в комплекте
+  четыре, от замедлителя 2021 года до мобильных белых списков 2026-го.
+
+## Быстрый старт
+
+Нужно: Rust 1.88 или новее. Для стенда — Linux и root.
+
+```bash
+git clone https://github.com/Rxflex/TSPUsim.git
+cd TSPUsim
+cargo build --release
+target/release/tspusim analyze examples/lab-sample.pcap
+```
+
+Вывод заканчивается таблицей потоков:
+
+```
+Flows
+  TCP 100.64.0.2:43350 → 198.51.100.7:443
+    TLS SNI twitter.com · rule sni-i · passed 9 dropped 0 rewritten 5 · local→ 717 B, ←remote 0 B
+  UDP 100.64.0.2:58166 → 198.51.100.7:443
+    QUIC v1 · rule quic-v1 · passed 0 dropped 1 rewritten 0 · local→ 0 B, ←remote 0 B
+```
+
+## Использование
+
+```bash
+# Прогнать дамп через профиль: текстом или строками JSON
+target/release/tspusim analyze capture.pcapng -p profiles/community-2026.toml
+target/release/tspusim analyze capture.pcapng --format json --after after.pcap
+
+# Описать профиль простыми словами
+target/release/tspusim profile profiles/tspu-2022.toml
+
+# Живой стенд: абонент → ТСПУ → «интернет»
+sudo lab/lab.sh up
+sudo lab/lab.sh run profiles/tspu-2022.toml
+sudo lab/lab.sh client curl -k --resolve twitter.com:443:198.51.100.7 https://twitter.com/
+sudo lab/lab.sh client python3 lab/probe.py 198.51.100.7 twitter.com --split 40
+sudo lab/lab.sh down
+```
+
+Руководство по стенду с результатами каждой проверки — в [docs/lab.md](docs/lab.md).
+
+## Конфигурация
+
+Поведение задаётся профилями, а не переменными окружения:
+
+| Профиль | Что моделирует |
+|---|---|
+| `profiles/tspu-2022.toml` | IMC 2022: SNI-I/II/IV, QUIC v1, блокировка по IP, измеренные таймауты |
+| `profiles/throttle-2021.toml` | IMC 2021: замедление Twitter с нестрогим сравнением доменов |
+| `profiles/community-2026.toml` | заморозка 16 КБ к хостингам, баны по /32, блокировка по SNI с пересборкой |
+| `profiles/whitelist-mobile.toml` | мобильные белые списки с DPI внутри разрешённых сетей |
+
+Формат (триггеры, действия, таймауты) описан в
+[docs/configuration.md](docs/configuration.md). `RUST_LOG` задаёт уровень
+собственных логов программы.
+
+## Структура проекта
+
+```
+crates/
+├── tspu-core/      # модель: packet, conntrack, inspect, policy, enforce, engine, trace
+└── tspusim/        # CLI: прогон дампов, режим NFQUEUE, отчёты
+profiles/           # профили устройств (TOML)
+lab/                # стенд на неймспейсах, тестовый сервер, проверки обходов
+examples/           # пример дампа со стенда
+docs/               # архитектура, профили, стенд, исследования, ADR
+```
+
+## Документация
+
+- [Начало работы](docs/getting-started.md)
+- [Стенд](docs/lab.md)
+- [Профили](docs/configuration.md)
+- [Архитектура](docs/architecture.md)
+- [Опубликованные измерения](docs/research/papers.md)
+- [Наблюдения сообщества и способы обхода](docs/research/community-reports.md)
+- [Дорожная карта](docs/roadmap.md)
+- [Решения (ADR)](docs/adr/)
+- [Список изменений](CHANGELOG.md)
+
+Страницы в `docs/` написаны на английском; оглавление есть и
+[на русском](docs/README.ru.md).
+
+## Как внести вклад
+
+Наблюдения из реальных сетей ценны не меньше кода: заведите issue по
+шаблону *Behaviour report*. Ветки называются по Conventional Branch
+(`feature/quic-sni`), коммиты — по Conventional Commits
+(`feat(inspect): read the SNI from QUIC initials`). Перед pull request:
+
+```bash
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+Подробности — в [CONTRIBUTING.md](CONTRIBUTING.md). TSPUsim создан, чтобы
+система цензуры стала понятной; не используйте его, чтобы строить или
+настраивать такую систему.
+
+## Лицензия
+
+[GPL-3.0-or-later](LICENSE).

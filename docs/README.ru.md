@@ -1,0 +1,16 @@
+# Документация
+
+[English](README.md) · **Русский**
+
+| Страница | О чём |
+|---|---|
+| [getting-started.md](getting-started.md) | сборка, тесты, разбор дампа трафика |
+| [lab.md](lab.md) | стенд на сетевых неймспейсах и проверка способов обхода |
+| [configuration.md](configuration.md) | формат профилей, триггеры, действия |
+| [architecture.md](architecture.md) | крейты, модули, путь пакета |
+| [research/papers.md](research/papers.md) | опубликованные измерения и как каждое смоделировано |
+| [research/community-reports.md](research/community-reports.md) | наблюдения сообщества 2024–2026 и способы обхода |
+| [roadmap.md](roadmap.md) | что ещё не смоделировано |
+| [adr/](adr/) | архитектурные решения |
+
+Страницы документации написаны на английском.

@@ -1,1 +1,151 @@
-TSPUsim
+<div align="center">
+
+<img src="docs/assets/banner.svg" alt="TSPUsim" width="100%">
+
+**English** · [Русский](README.ru.md)
+
+[![CI](https://img.shields.io/github/actions/workflow/status/Rxflex/TSPUsim/ci.yml?branch=main&label=CI)](https://github.com/Rxflex/TSPUsim/actions)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+[![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange)](https://www.rust-lang.org/)
+
+TSPUsim is an open research model of the TSPU, the deep packet inspection
+boxes Russian ISPs must install. It replays captures or sits inline on live
+traffic and, for every packet, shows what the device sees, which rule fires
+and what it does: RST injection, drops, throttling, the "16 KB" freeze or
+whitelist mode. Each behaviour comes from a published measurement or a
+community report, so researchers, developers of circumvention tools and
+curious users can check why something is blocked and test a bypass
+without a Russian connection.
+
+</div>
+
+## Table of contents
+
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Project structure](#project-structure)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Features
+
+- **Sourced behaviour:** SNI-I…IV, QUIC v1 blocking, IP blocking and the
+  measured timeouts from IMC 2021/2022, plus the 2024–2026 freeze, /32 bans
+  and whitelist mode from community reports; every rule cites its source.
+- **Explanations, not just verdicts:** a timeline of what the DPI parsed,
+  why it gave up or fired, and how each packet was treated.
+- **Captures in, captures out:** replay pcap or pcapng and write the traffic
+  as it would leave the device, to compare in Wireshark.
+- **Live lab:** three network namespaces and NFQUEUE put the model in front
+  of real curl, browsers or proxy clients on any Linux machine.
+- **Bypass probes:** `lab/probe.py` reshapes a real ClientHello (TCP
+  segmentation, TLS record fragmentation, junk prefix) to show which DPI
+  weakness each technique uses.
+- **Editable profiles:** devices are TOML files; four ship, from the 2021
+  throttler to 2026 mobile whitelists.
+
+## Quick start
+
+Prerequisites: Rust 1.88 or newer. The lab also needs Linux and root.
+
+```bash
+git clone https://github.com/Rxflex/TSPUsim.git
+cd TSPUsim
+cargo build --release
+target/release/tspusim analyze examples/lab-sample.pcap
+```
+
+The output ends with a flow table like this:
+
+```
+Flows
+  TCP 100.64.0.2:43350 → 198.51.100.7:443
+    TLS SNI twitter.com · rule sni-i · passed 9 dropped 0 rewritten 5 · local→ 717 B, ←remote 0 B
+  UDP 100.64.0.2:58166 → 198.51.100.7:443
+    QUIC v1 · rule quic-v1 · passed 0 dropped 1 rewritten 0 · local→ 0 B, ←remote 0 B
+```
+
+## Usage
+
+```bash
+# Replay a capture against a profile, as text or JSON lines
+target/release/tspusim analyze capture.pcapng -p profiles/community-2026.toml
+target/release/tspusim analyze capture.pcapng --format json --after after.pcap
+
+# Describe a profile in plain language
+target/release/tspusim profile profiles/tspu-2022.toml
+
+# Live lab: client → TSPU → "internet"
+sudo lab/lab.sh up
+sudo lab/lab.sh run profiles/tspu-2022.toml
+sudo lab/lab.sh client curl -k --resolve twitter.com:443:198.51.100.7 https://twitter.com/
+sudo lab/lab.sh client python3 lab/probe.py 198.51.100.7 twitter.com --split 40
+sudo lab/lab.sh down
+```
+
+The lab guide, with the results of each probe, is in [docs/lab.md](docs/lab.md).
+
+## Configuration
+
+Behaviour lives in profiles, not environment variables:
+
+| Profile | Models |
+|---|---|
+| `profiles/tspu-2022.toml` | IMC 2022: SNI-I/II/IV, QUIC v1, IP blocking, measured timeouts |
+| `profiles/throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
+| `profiles/community-2026.toml` | 16 KB freeze to hosting, /32 bans, SNI blocks with reassembly |
+| `profiles/whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
+
+The format (triggers, actions, timeouts) is described in
+[docs/configuration.md](docs/configuration.md). `RUST_LOG` sets the log
+level of the program's own diagnostics.
+
+## Project structure
+
+```
+crates/
+├── tspu-core/      # the model: packet, conntrack, inspect, policy, enforce, engine, trace
+└── tspusim/        # the CLI: capture replay, NFQUEUE inline mode, reports
+profiles/           # device profiles (TOML)
+lab/                # namespace lab, test server, bypass probes
+examples/           # a sample capture from the lab
+docs/               # architecture, profiles, lab, research, ADRs
+```
+
+## Documentation
+
+- [Getting started](docs/getting-started.md)
+- [The lab](docs/lab.md)
+- [Profiles](docs/configuration.md)
+- [Architecture](docs/architecture.md)
+- [Published measurements](docs/research/papers.md)
+- [Community reports and circumvention](docs/research/community-reports.md)
+- [Roadmap](docs/roadmap.md)
+- [Decisions (ADR)](docs/adr/)
+- [Changelog](CHANGELOG.md)
+
+Pages in `docs/` are in English; the index is also
+[in Russian](docs/README.ru.md).
+
+## Contributing
+
+Observations from real networks are as welcome as code: use the
+*Behaviour report* issue template. Branches follow Conventional Branch
+(`feature/quic-sni`), commits follow Conventional Commits
+(`feat(inspect): read the SNI from QUIC initials`). Before a pull request:
+
+```bash
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+Details: [CONTRIBUTING.md](CONTRIBUTING.md). TSPUsim exists to make a
+censorship system understandable; do not use it to build or tune one.
+
+## License
+
+[GPL-3.0-or-later](LICENSE).
