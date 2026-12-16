@@ -12,6 +12,8 @@ pub enum StopReason {
     WindowExhausted,
     /// A rule fired; the flow is now handled by the enforcer.
     Triggered,
+    /// A ClientHello that matched no rule settled the flow.
+    Decided,
 }
 
 /// Per-flow inspection state: how many packets the DPI still looks at.

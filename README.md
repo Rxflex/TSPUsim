@@ -42,8 +42,8 @@ without a Russian connection.
 - **Live lab:** three network namespaces and NFQUEUE put the model in front
   of real curl, browsers or proxy clients on any Linux machine.
 - **Bypass probes:** `lab/probe.py` reshapes a real ClientHello (TCP
-  segmentation, TLS record fragmentation, junk prefix) to show which DPI
-  weakness each technique uses.
+  segmentation, TLS record fragmentation, junk prefix, fooled decoy hellos
+  as in zapret) to show which DPI weakness each technique uses.
 - **Editable profiles:** devices are TOML files; four ship, from the 2021
   throttler to 2026 mobile whitelists.
 

@@ -112,3 +112,28 @@ fn reads_a_split_client_hello_when_the_profile_reassembles() {
     e.process(&tcp(true, "A", &hello[20..], 443), at(1));
     assert!(rewritten(&e.process(&tcp(false, "A", &[1; 300], 443), at(2)).verdict));
 }
+
+#[test]
+fn reassembles_a_client_hello_split_after_its_first_byte() {
+    let profile = PROFILE.replacen("[network]", "[inspection]\nreassembly_bytes = 16384\n[network]", 1);
+    let mut e = engine(&profile);
+    handshake(&mut e, 443);
+    let hello = client_hello("blocked.example");
+    e.process(&tcp(true, "A", &hello[..1], 443), at(1));
+    e.process(&tcp(true, "A", &hello[1..], 443), at(1));
+    assert!(rewritten(&e.process(&tcp(false, "A", &[1; 300], 443), at(2)).verdict));
+}
+
+#[test]
+fn lets_a_fake_first_hello_settle_the_flow_when_the_first_hello_decides() {
+    for (decide, blocked) in [("any-hello", true), ("first-hello", false)] {
+        let profile =
+            PROFILE.replacen("[network]", &format!("[inspection]\ndecide_on = \"{decide}\"\n[network]"), 1);
+        let mut e = engine(&profile);
+        handshake(&mut e, 443);
+        e.process(&tcp(true, "A", &client_hello("www.google.com"), 443), at(1));
+        e.process(&tcp(true, "A", &client_hello("blocked.example"), 443), at(1));
+        let reply = e.process(&tcp(false, "A", &[1; 300], 443), at(2)).verdict;
+        assert_eq!(rewritten(&reply), blocked, "decide_on = {decide}");
+    }
+}

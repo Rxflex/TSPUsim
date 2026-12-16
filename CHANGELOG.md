@@ -7,6 +7,19 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `inspection.decide_on = "first-hello"`: the first ClientHello settles the
+  flow, the weakness that fake-hello strategies use; on in `community-2026`.
+- `probe.py --fake SNI --fool badseq|ttl=N --repeats N`: decoy ClientHellos
+  injected through a raw socket.
+- Research notes on zapret-discord-youtube strategies.
+
+### Changed
+- The lab queues packets before routing, so TTL-1 fakes reach the model.
+
+### Fixed
+- A ClientHello split after its first bytes, before the 5-byte record
+  header was complete, evaded reassembly.
+
 - `tspu-core`: packet decoding, connection tracking with the IMC 2022
   timeouts, a strict ClientHello reader, HTTP Host and QUIC v1 detection,
   an inspection budget, optional TLS record reassembly, and enforcers for

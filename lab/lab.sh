@@ -32,8 +32,12 @@ up() {
   ns tspu-box ip link set box-n up
   ns tspu-box ip route add 203.0.113.0/24 via 198.51.100.7
   ns tspu-box sysctl -qw net.ipv4.ip_forward=1
+  # Queue before routing, as a device one hop upstream would see packets:
+  # a TTL-1 fake reaches the model, then expires at the routing step.
   # --queue-bypass: with no simulator attached, traffic flows untouched.
-  ns tspu-box iptables -A FORWARD -j NFQUEUE --queue-num "$QUEUE" --queue-bypass
+  for dev in box-c box-n; do
+    ns tspu-box iptables -t mangle -A PREROUTING -i "$dev" -j NFQUEUE --queue-num "$QUEUE" --queue-bypass
+  done
 
   ns tspu-net ip addr add 198.51.100.7/24 dev n0
   ns tspu-net ip addr add 198.51.100.66/32 dev n0

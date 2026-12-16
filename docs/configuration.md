@@ -37,6 +37,7 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 | `inspect_remote` | `false` | also inspect packets from the remote side |
 | `local_initiator_only` | `true` | only flows opened by the local side can trigger |
 | `reassembly_bytes` | `0` | join segments to complete a TLS record up to this size; `0` is off |
+| `decide_on` | `any-hello` | `first-hello`: the first complete ClientHello settles the flow, so later hellos are not read |
 
 ### `[conntrack]` (seconds)
 

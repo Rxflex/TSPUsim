@@ -15,6 +15,10 @@ local = ["100.64.0.0/10"]
 # shares), and SNI blocking still works on them, so this device reassembles.
 [inspection]
 reassembly_bytes = 16384
+# Fake-hello strategies (fooled with a bad sequence number or an old TCP
+# timestamp) work on many networks, so the first ClientHello decides and the
+# DPI does not check sequence numbers (docs/research/circumvention-tools.md).
+decide_on = "first-hello"
 
 [references.n4p490]
 title = "net4people/bbs#490: Censor has a new method of blocking"

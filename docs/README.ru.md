@@ -10,6 +10,7 @@
 | [architecture.md](architecture.md) | крейты, модули, путь пакета |
 | [research/papers.md](research/papers.md) | опубликованные измерения и как каждое смоделировано |
 | [research/community-reports.md](research/community-reports.md) | наблюдения сообщества 2024–2026 и способы обхода |
+| [research/circumvention-tools.md](research/circumvention-tools.md) | стратегии zapret как свидетельства об устройстве |
 | [roadmap.md](roadmap.md) | что ещё не смоделировано |
 | [adr/](adr/) | архитектурные решения |
 

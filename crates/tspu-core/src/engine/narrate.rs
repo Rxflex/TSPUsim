@@ -38,6 +38,9 @@ pub(super) fn stop(reason: StopReason, s: &InspectionSettings) -> String {
             format!("inspected {} payload packets without a trigger: the DPI gives up on this flow", s.window)
         }
         StopReason::Triggered => "a rule fired".into(),
+        StopReason::Decided => {
+            "the first ClientHello matched no rule: the flow is settled and later hellos are not read".into()
+        }
     }
 }
 

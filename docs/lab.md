@@ -10,8 +10,9 @@ flowchart LR
 
 - `tspu-client` is the subscriber, inside `100.64.0.0/10` (the local side in
   every shipped profile).
-- `tspu-box` routes between the two and sends every forwarded packet to
-  NFQUEUE 0. With no simulator attached, traffic passes (`--queue-bypass`).
+- `tspu-box` routes between the two and sends every incoming packet to
+  NFQUEUE 0 before routing, as a device one hop upstream would see it. With
+  no simulator attached, traffic passes (`--queue-bypass`).
 - `tspu-net` runs `lab/server.py`: HTTP on 80 and HTTPS on 443 for any SNI,
   both serving a 64 KiB `blob.bin`. `198.51.100.66` and `203.0.113.66` are
   the "banned" addresses of the profiles.
@@ -49,7 +50,15 @@ reshaped, and reports what came back:
 ```bash
 sudo lab/lab.sh client python3 lab/probe.py 198.51.100.7 x.com --split 40
 sudo lab/lab.sh client python3 lab/probe.py 198.51.100.7 x.com --tlsrec 30
+sudo lab/lab.sh client python3 lab/probe.py 198.51.100.7 x.com --fake www.google.com --repeats 6
+sudo lab/lab.sh client python3 lab/probe.py 198.51.100.7 x.com --fake www.google.com --fool ttl=1
 ```
+
+`--fake` injects decoy ClientHellos through a raw socket before the real
+one, fooled so the server drops them: a random sequence number (`badseq`,
+the default) or a TTL that expires at the box (`ttl=1`). This is the main
+technique of zapret-discord-youtube
+([circumvention-tools.md](research/circumvention-tools.md)).
 
 Results we got with the shipped profiles (SNI `twitter.com` for
 `tspu-2022`, `x.com` for `community-2026`):
@@ -57,8 +66,9 @@ Results we got with the shipped profiles (SNI `twitter.com` for
 | Probe | `tspu-2022` | `community-2026` |
 |---|---|---|
 | plain | handshake passes | reset |
-| `--split 40` (two TCP segments) | handshake passes | reset |
+| `--split 1` or `--split 40` (two TCP segments) | handshake passes | reset |
 | `--tlsrec 30` (two TLS records) | handshake passes | handshake passes |
+| `--fake www.google.com` (`badseq` or `ttl=1`) | handshake passes | handshake passes: the decoy settles the flow |
 | `--junk 120` (junk before the hello) | DPI gives up; the real server closes too | same |
 
 Python's ClientHello carries a post-quantum key share and does not fit in one
@@ -78,7 +88,8 @@ it against different profiles.
 
 ## Limits
 
-- The box is a router, not a transparent bridge: it decrements TTL, so
-  low-TTL fake packets do not behave as they do in front of a real TSPU.
+- The box is a router, not a transparent bridge. Packets are queued before
+  routing, so a TTL-1 fake reaches the model and then expires, as in front
+  of a TSPU one hop upstream; larger TTL margins are not modelled.
 - Timing is real time; long hold times (420 s) need patience. Replays with
   `analyze` use capture timestamps instead.

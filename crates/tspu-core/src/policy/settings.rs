@@ -1,5 +1,18 @@
 use serde::Deserialize;
 
+/// Which ClientHello settles a flow.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DecideOn {
+    /// Every ClientHello in the window is checked (IMC 2021: valid TLS keeps
+    /// inspection going).
+    #[default]
+    AnyHello,
+    /// The first complete ClientHello decides; later ones are not read. The
+    /// fake-hello strategies of zapret-discord-youtube rely on this.
+    FirstHello,
+}
+
 /// Limits of the deep packet inspection stage.
 ///
 /// Defaults follow Xue et al. (IMC 2021, §6.2): an unparseable packet over
@@ -18,6 +31,8 @@ pub struct InspectionSettings {
     /// Join consecutive local segments to complete a TLS record, up to this
     /// many bytes. 0 turns reassembly off, as measured in 2021-2022.
     pub reassembly_bytes: usize,
+    /// Whether the first ClientHello settles the flow.
+    pub decide_on: DecideOn,
 }
 
 impl Default for InspectionSettings {
@@ -28,6 +43,7 @@ impl Default for InspectionSettings {
             inspect_remote: false,
             local_initiator_only: true,
             reassembly_bytes: 0,
+            decide_on: DecideOn::AnyHello,
         }
     }
 }

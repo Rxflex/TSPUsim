@@ -7,7 +7,7 @@ mod settings;
 
 pub use domain::{DomainSet, MatchMode};
 pub use rule::{Action, Condition, Rule, Trigger};
-pub use settings::{ConntrackTimeouts, InspectionSettings};
+pub use settings::{ConntrackTimeouts, DecideOn, InspectionSettings};
 
 use crate::network::NetworkMap;
 use ipnet::IpNet;

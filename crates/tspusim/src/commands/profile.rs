@@ -1,16 +1,18 @@
 use tspu_core::Policy;
-use tspu_core::policy::{Action, Condition, Trigger};
+use tspu_core::policy::{Action, Condition, DecideOn, Trigger};
 
 /// Prints a profile's rules in plain language.
 pub fn describe(p: &Policy) {
     println!("{} — {}\n", p.info.name, p.info.description);
     let i = &p.inspection;
     println!(
-        "Inspection: {} payload packets per flow; unknown payload over {} B stops it; remote side {}; remote-opened flows {}.",
+        "Inspection: {} payload packets per flow; unknown payload over {} B stops it; remote side {}; remote-opened flows {}; reassembly up to {} B; {} ClientHello decides.",
         i.window,
         i.unknown_abort_bytes,
         if i.inspect_remote { "inspected" } else { "not inspected" },
         if i.local_initiator_only { "ignored" } else { "inspected" },
+        i.reassembly_bytes,
+        if i.decide_on == DecideOn::FirstHello { "the first" } else { "any" },
     );
     let t = &p.conntrack;
     println!(

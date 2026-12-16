@@ -8,7 +8,7 @@ use crate::enforce;
 use crate::inspect::{self, Finding, StopReason};
 use crate::network::Side;
 use crate::packet::{Packet, Transport};
-use crate::policy::{Policy, Rule};
+use crate::policy::{DecideOn, Policy, Rule};
 use crate::trace::{Event, EventKind};
 use std::time::Duration;
 
@@ -43,6 +43,16 @@ pub(super) fn inspect(
     if let Some(hit) = matcher::dpi_rule(policy, &finding, p, flow.conn.role_confused()) {
         flow.budget.stop(StopReason::Triggered);
         install(policy, flow, &hit, now, events);
+        return;
+    }
+    if s.decide_on == DecideOn::FirstHello && matches!(finding, Finding::TlsClientHello { .. }) {
+        flow.budget.stop(StopReason::Decided);
+        events.push(Event::new(
+            now,
+            &flow.label,
+            EventKind::InspectionStopped,
+            narrate::stop(StopReason::Decided, s),
+        ));
         return;
     }
     if let Some(reason) = flow.budget.spend(&finding, s) {
