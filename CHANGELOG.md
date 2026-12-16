@@ -7,30 +7,38 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- `inspection.decide_on = "first-hello"`: the first ClientHello settles the
-  flow, the weakness that fake-hello strategies use; on in `community-2026`.
-- `probe.py --fake SNI --fool badseq|ttl=N --repeats N`: decoy ClientHellos
-  injected through a raw socket.
-- Research notes on zapret-discord-youtube strategies.
-
-### Changed
-- The lab queues packets before routing, so TTL-1 fakes reach the model.
-
-### Fixed
-- A ClientHello split after its first bytes, before the 5-byte record
-  header was complete, evaded reassembly.
-
 - `tspu-core`: packet decoding, connection tracking with the IMC 2022
   timeouts, a strict ClientHello reader, HTTP Host and QUIC v1 detection,
   an inspection budget, optional TLS record reassembly, and enforcers for
   RST/ACK rewrite, delayed drop, drop, throttling, freeze after bytes or
   packets, address blocking and whitelist mode.
+- `inspection.decide_on = "first-hello"`: the first ClientHello settles the
+  flow, the weakness that fake-hello strategies use; on in `community-2026`.
+- IPv4 fragment queues (`[fragments]`): fragments are held until the last
+  one arrives and forwarded unreassembled with the first fragment's TTL; a
+  duplicate or overlap, more than 45 fragments or 5 s without completion
+  discards the queue (IMC 2022 §5.3.1). The engine returns `Verdict::Hold`
+  and releases held packets by id.
+- `[device]`: `capacity_pps` with `overload = "fail-open" | "fail-closed"`,
+  and an `exempt` address list.
 - Profiles: `tspu-2022`, `throttle-2021`, `community-2026`,
-  `whitelist-mobile`.
+  `whitelist-mobile`, `overload-2026`.
 - `tspusim analyze`: replay pcap or pcapng captures with a timeline, a flow
   table, JSON output and an "after the device" capture.
 - `tspusim inline`: run the model on live traffic through Linux NFQUEUE.
 - `tspusim profile`: validate and describe a profile.
-- Lab: three network namespaces, a threaded test server and `probe.py` for
-  ClientHello segmentation, record fragmentation and junk-prefix probes.
-- Documentation: architecture, profiles, lab, research summaries, ADRs.
+- Lab: three network namespaces, a threaded test server with a UDP echo,
+  `probe.py` for ClientHello segmentation, record fragmentation, junk-prefix
+  and fooled decoy-hello probes, and `detect.py`, which finds a TSPU-like
+  box by its fragment handling.
+- Documentation: architecture, profiles, lab, ADRs, and research notes on
+  papers, community reports, zapret-discord-youtube strategies and TSPU as
+  a device.
+
+### Changed
+- The lab queues packets before routing, so TTL-1 fakes reach the model.
+- `Engine::sweep` returns a `Sweep` with events and released packets.
+
+### Fixed
+- A ClientHello split after its first bytes, before the 5-byte record
+  header was complete, evaded reassembly.

@@ -41,6 +41,7 @@ variables from the host.
 | `tspu-2022` | `curl http://203.0.113.66/` | hangs (IP block) |
 | `community-2026` | `curl -o /dev/null http://198.51.100.7/blob.bin` | about 16 KB arrive, then the transfer hangs |
 | `whitelist-mobile` | `curl http://198.51.100.200/` | hangs (outside the allow list) |
+| `overload-2026` | the SNI-I `curl` above, during a UDP flood from the client | sometimes `200`: the node fails open; blocked again once the flood stops |
 
 ## Probing bypasses
 
@@ -76,6 +77,26 @@ segment, so the 2022 model, which does not reassemble, never sees its SNI;
 curl's smaller ClientHello is blocked. That is why the 2026 profile
 reassembles: SNI blocking keeps working on modern browsers.
 
+## Detecting the box
+
+`lab/detect.py` checks whether a path treats IP fragments the way TSPU does
+(IMC 2022 §5.3.1). It sends UDP datagrams, cut into 8-byte fragments, to
+the echo service on port 7 of the lab server and checks which come back:
+
+```bash
+sudo lab/lab.sh client python3 lab/detect.py 198.51.100.7
+```
+
+| Case | Linux host only | Through `tspu-2022` |
+|---|---|---|
+| 1 fragment (control) | echoed | echoed |
+| 45 fragments | echoed | echoed |
+| 46 fragments | echoed | lost |
+| 4 fragments, one duplicated | echoed | lost |
+
+Outside the lab the target needs a UDP echo service. The probe sends no
+trigger, so it shows only that a TSPU-like fragment queue is on the path.
+
 ## Recording a capture
 
 ```bash
@@ -91,5 +112,8 @@ it against different profiles.
 - The box is a router, not a transparent bridge. Packets are queued before
   routing, so a TTL-1 fake reaches the model and then expires, as in front
   of a TSPU one hop upstream; larger TTL margins are not modelled.
+- In `inline` mode, stale fragment queues and flows are swept only when a
+  packet arrives, so an idle lab keeps an incomplete queue a little longer
+  than 5 s.
 - Timing is real time; long hold times (420 s) need patience. Replays with
   `analyze` use capture timestamps instead.

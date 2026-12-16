@@ -47,8 +47,14 @@ TSPUsim — открытая исследовательская модель Т�
   (дробление по TCP-сегментам, по TLS-записям, мусор в начале, фейковые
   ClientHello как в zapret) и показывает, какую слабость DPI использует
   каждый приём.
+- **Коробка, а не только её DPI:** очереди IPv4-фрагментов с пределом в 45
+  фрагментов и подменой TTL, пропускная способность с fail-open или
+  fail-closed при перегрузке и центральный список исключений;
+  `lab/detect.py` находит ТСПУ-подобную коробку на пути по обработке
+  фрагментов.
 - **Редактируемые профили:** устройства описаны в TOML; в комплекте
-  четыре, от замедлителя 2021 года до мобильных белых списков 2026-го.
+  пять, от замедлителя 2021 года до мобильных белых списков и перегруженных
+  узлов 2026-го.
 
 ## Быстрый старт
 
@@ -86,6 +92,7 @@ sudo lab/lab.sh up
 sudo lab/lab.sh run profiles/tspu-2022.toml
 sudo lab/lab.sh client curl -k --resolve twitter.com:443:198.51.100.7 https://twitter.com/
 sudo lab/lab.sh client python3 lab/probe.py 198.51.100.7 twitter.com --split 40
+sudo lab/lab.sh client python3 lab/detect.py 198.51.100.7
 sudo lab/lab.sh down
 ```
 
@@ -101,6 +108,7 @@ sudo lab/lab.sh down
 | `profiles/throttle-2021.toml` | IMC 2021: замедление Twitter с нестрогим сравнением доменов |
 | `profiles/community-2026.toml` | заморозка 16 КБ к хостингам, баны по /32, блокировка по SNI с пересборкой |
 | `profiles/whitelist-mobile.toml` | мобильные белые списки с DPI внутри разрешённых сетей |
+| `profiles/overload-2026.toml` | узел, который при перегрузке пропускает всё (сообщения прессы, не подтверждено) |
 
 Формат (триггеры, действия, таймауты) описан в
 [docs/configuration.md](docs/configuration.md). `RUST_LOG` задаёт уровень
@@ -110,10 +118,10 @@ sudo lab/lab.sh down
 
 ```
 crates/
-├── tspu-core/      # модель: packet, conntrack, inspect, policy, enforce, engine, trace
+├── tspu-core/      # модель: device, fragment, packet, conntrack, inspect, policy, enforce, engine, trace
 └── tspusim/        # CLI: прогон дампов, режим NFQUEUE, отчёты
 profiles/           # профили устройств (TOML)
-lab/                # стенд на неймспейсах, тестовый сервер, проверки обходов
+lab/                # стенд на неймспейсах, тестовый сервер, проверки обходов и обнаружения
 examples/           # пример дампа со стенда
 docs/               # архитектура, профили, стенд, исследования, ADR
 ```
@@ -124,6 +132,7 @@ docs/               # архитектура, профили, стенд, исс
 - [Стенд](docs/lab.md)
 - [Профили](docs/configuration.md)
 - [Архитектура](docs/architecture.md)
+- [ТСПУ как устройство](docs/research/tspu-device.md)
 - [Опубликованные измерения](docs/research/papers.md)
 - [Наблюдения сообщества и способы обхода](docs/research/community-reports.md)
 - [Дорожная карта](docs/roadmap.md)

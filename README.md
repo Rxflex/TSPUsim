@@ -44,8 +44,12 @@ without a Russian connection.
 - **Bypass probes:** `lab/probe.py` reshapes a real ClientHello (TCP
   segmentation, TLS record fragmentation, junk prefix, fooled decoy hellos
   as in zapret) to show which DPI weakness each technique uses.
-- **Editable profiles:** devices are TOML files; four ship, from the 2021
-  throttler to 2026 mobile whitelists.
+- **The box, not just its DPI:** IPv4 fragment queues with the 45-fragment
+  limit and TTL rewrite, a capacity that fails open or closed, and the
+  central exemption list; `lab/detect.py` finds a TSPU-like box on a path
+  by its fragment handling.
+- **Editable profiles:** devices are TOML files; five ship, from the 2021
+  throttler to 2026 mobile whitelists and overloaded nodes.
 
 ## Quick start
 
@@ -83,6 +87,7 @@ sudo lab/lab.sh up
 sudo lab/lab.sh run profiles/tspu-2022.toml
 sudo lab/lab.sh client curl -k --resolve twitter.com:443:198.51.100.7 https://twitter.com/
 sudo lab/lab.sh client python3 lab/probe.py 198.51.100.7 twitter.com --split 40
+sudo lab/lab.sh client python3 lab/detect.py 198.51.100.7
 sudo lab/lab.sh down
 ```
 
@@ -98,6 +103,7 @@ Behaviour lives in profiles, not environment variables:
 | `profiles/throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `profiles/community-2026.toml` | 16 KB freeze to hosting, /32 bans, SNI blocks with reassembly |
 | `profiles/whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
+| `profiles/overload-2026.toml` | a node that fails open above its capacity (press reports, unconfirmed) |
 
 The format (triggers, actions, timeouts) is described in
 [docs/configuration.md](docs/configuration.md). `RUST_LOG` sets the log
@@ -107,10 +113,10 @@ level of the program's own diagnostics.
 
 ```
 crates/
-├── tspu-core/      # the model: packet, conntrack, inspect, policy, enforce, engine, trace
+├── tspu-core/      # the model: device, fragment, packet, conntrack, inspect, policy, enforce, engine, trace
 └── tspusim/        # the CLI: capture replay, NFQUEUE inline mode, reports
 profiles/           # device profiles (TOML)
-lab/                # namespace lab, test server, bypass probes
+lab/                # namespace lab, test server, bypass and detection probes
 examples/           # a sample capture from the lab
 docs/               # architecture, profiles, lab, research, ADRs
 ```
@@ -121,6 +127,7 @@ docs/               # architecture, profiles, lab, research, ADRs
 - [The lab](docs/lab.md)
 - [Profiles](docs/configuration.md)
 - [Architecture](docs/architecture.md)
+- [TSPU as a device](docs/research/tspu-device.md)
 - [Published measurements](docs/research/papers.md)
 - [Community reports and circumvention](docs/research/community-reports.md)
 - [Roadmap](docs/roadmap.md)

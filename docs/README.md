@@ -8,6 +8,7 @@
 | [lab.md](lab.md) | the namespace lab and bypass probes |
 | [configuration.md](configuration.md) | profile format, triggers, actions |
 | [architecture.md](architecture.md) | crates, modules, packet path |
+| [research/tspu-device.md](research/tspu-device.md) | the box itself: ownership, placement, bypass, control, fingerprints |
 | [research/papers.md](research/papers.md) | published measurements and how each is modelled |
 | [research/community-reports.md](research/community-reports.md) | 2024–2026 field reports and circumvention methods |
 | [research/circumvention-tools.md](research/circumvention-tools.md) | zapret strategies read as evidence about the device |

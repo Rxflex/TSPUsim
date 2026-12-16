@@ -19,7 +19,9 @@ flowchart LR
     analyze --> engine
     inline --> engine
     subgraph tspu-core
-        engine[Engine] --> packet[packet: decode, RST rewrite]
+        engine[Engine] --> device[device: capacity, exemptions]
+        engine --> fragment[fragment: IPv4 fragment queues]
+        engine --> packet[packet: decode, RST rewrite]
         engine --> conntrack[conntrack: roles, states, timeouts]
         engine --> inspect[inspect: TLS, HTTP, QUIC, budget]
         engine --> policy[policy: profiles, rules]
@@ -32,8 +34,13 @@ flowchart LR
 
 For every packet `Engine::process(bytes, time)`:
 
-1. **Decode** (`packet`): IPv4/IPv6, TCP/UDP/ICMP. IP fragments pass
-   untouched (fragment buffering is not modelled yet).
+0. **Device** (`device`): the packet counts against `capacity_pps`; above it
+   the box fails open or closed and nothing below runs. Traffic of an
+   address in `exempt` passes.
+1. **Decode** (`packet`): IPv4/IPv6, TCP/UDP/ICMP. IPv4 fragments go to the
+   fragment queues (`fragment`), which answer `Verdict::Hold` and later
+   release each held packet by its id in `Decision::released` or in the
+   result of `Engine::sweep`. Fragments are not inspected.
 2. **Track** (`conntrack`): find or open the flow. The first packet fixes
    the initiator and its side (local or remote, from `[network] local`). A
    flow seen without a SYN is `MidStream` and never inspected. A bare SYN
@@ -61,6 +68,8 @@ For every packet `Engine::process(bytes, time)`:
 |---|---|
 | `packet` | `Packet`, `FlowKey`, decoding, the RST/ACK rewrite |
 | `network` | `Side`, `NetworkMap` |
+| `device` | capacity, overload behaviour, exemption list |
+| `fragment` | IPv4 fragment queues, release with the first fragment's TTL |
 | `conntrack` | `Connection` state machine and timeouts |
 | `inspect` | `Finding`, the TLS/HTTP/QUIC readers, `InspectionBudget` |
 | `policy` | profile format, `Rule`, `Trigger`, `Action`, validation |

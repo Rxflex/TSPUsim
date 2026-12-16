@@ -8,6 +8,7 @@
 | [lab.md](lab.md) | стенд на сетевых неймспейсах и проверка способов обхода |
 | [configuration.md](configuration.md) | формат профилей, триггеры, действия |
 | [architecture.md](architecture.md) | крейты, модули, путь пакета |
+| [research/tspu-device.md](research/tspu-device.md) | сама коробка: владелец, место в сети, байпас, управление, признаки |
 | [research/papers.md](research/papers.md) | опубликованные измерения и как каждое смоделировано |
 | [research/community-reports.md](research/community-reports.md) | наблюдения сообщества 2024–2026 и способы обхода |
 | [research/circumvention-tools.md](research/circumvention-tools.md) | стратегии zapret как свидетельства об устройстве |

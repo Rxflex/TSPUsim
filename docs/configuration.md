@@ -10,6 +10,7 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 | `throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `community-2026.toml` | 2024–2026 reports: 16 KB freeze to hosting, /32 bans, SNI blocks with reassembly |
 | `whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
+| `overload-2026.toml` | a node that fails open above its capacity, plus an exemption list (press reports, unconfirmed) |
 
 `tspusim profile <file>` validates a profile and prints it in plain language.
 
@@ -48,6 +49,32 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 | `established` | `480` | after the handshake |
 | `closing` | `10` | after FIN or RST (assumed) |
 | `datagram` | `120` | UDP and other protocols (assumed) |
+
+### `[fragments]`
+
+IPv4 fragment handling as measured in IMC 2022 (§5.3.1). IPv6 fragments
+always pass: their handling has not been measured.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `buffer` | `true` | hold fragments until the last one arrives, then forward them one by one, not reassembled |
+| `max_fragments` | `45` | a queue with one more fragment is discarded |
+| `timeout_secs` | `5` | an incomplete queue is discarded after this long |
+| `ttl_rewrite` | `true` | later fragments leave with the first fragment's TTL |
+
+A duplicate or overlapping fragment discards the whole queue. Fragments are
+not inspected by the DPI.
+
+### `[device]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `capacity_pps` | `0` | packets per second the box filters; `0` is unlimited |
+| `overload` | `fail-open` | above capacity: `fail-open` passes packets unfiltered, `fail-closed` drops them |
+| `exempt` | `[]` | CIDR list; traffic to or from these addresses is never filtered |
+
+Capacity is counted in one-second windows, so above it the first packets of
+each second are still filtered. Fail-open rests on press reports only.
 
 ### `[references.<key>]`
 
