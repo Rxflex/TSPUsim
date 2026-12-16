@@ -69,7 +69,7 @@ without a Russian connection.
   home and mobile networks: client fingerprints, VPN handshakes, fully
   encrypted traffic, parallel-handshake freezes, server bans that widen to
   the /24, whitelist mode with an SNI allow list.
-- **Editable profiles:** devices are TOML files; fifteen ship, from the 2021
+- **Editable profiles:** devices are TOML files; sixteen ship, from the 2021
   throttler to 2026 mobile whitelists and overloaded nodes.
 
 ## Quick start
@@ -135,6 +135,7 @@ Behaviour lives in profiles, not environment variables:
 |---|---|
 | `profiles/tspu-2026-fixed.toml` | the late-2026 box on home internet: SNI, QUIC SNI, ECH, fingerprints with bans, VPN handshakes, fully encrypted traffic, handshake bursts, 16 KB freeze, volume policing, upload shaping |
 | `profiles/tspu-2026-mobile.toml` | the same core on mobile data: whitelist mode with an SNI allow list, Hello cut on TCP/443, UDP cut |
+| `profiles/datacenter-2026.toml` | measured from a Russian datacenter in December 2026: silent SNI, Host and QUIC SNI drops, first hello decides, half of random first payloads cut, 25 KB freeze, data-only ban |
 | `profiles/tspu-2022.toml` | IMC 2022: SNI-I/II/IV, QUIC v1, IP blocking, measured timeouts |
 | `profiles/throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `profiles/community-2026.toml` | 16 KB freeze to hosting, /32 bans, SNI blocks over TCP and QUIC with reassembly |
@@ -177,6 +178,7 @@ docs/               # architecture, profiles, lab, research, ADRs
 - [Profiles](docs/configuration.md)
 - [Architecture](docs/architecture.md)
 - [The TSPU in late 2026](docs/research/tspu-2026.md)
+- [Measurements from a Russian datacenter, December 2026](docs/research/measurements-2026-12.md)
 - [TSPU as a device](docs/research/tspu-device.md)
 - [Published measurements](docs/research/papers.md)
 - [Community reports and circumvention](docs/research/community-reports.md)

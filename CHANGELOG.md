@@ -7,6 +7,13 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Field measurements from a VPS in a Russian datacenter (December 2026):
+  `docs/research/measurements-2026-12.md` and the profile
+  `datacenter-2026.toml` built from them.
+- The `drop-payload` action: the TCP handshake passes, packets with data
+  drop, as seen on a banned hosting address.
+- The `bad-handshake` protocol: a TLS handshake record without a readable
+  ClientHello, dropped every time in the measurements.
 - The TSPU of late 2026: `profiles/base/tspu-2026.toml` with
   `tspu-2026-fixed` and `tspu-2026-mobile` on top, every rule cited, and
   `docs/research/tspu-2026.md` on the evidence and what is left out. The
@@ -92,6 +99,9 @@ project uses [Semantic Versioning](https://semver.org/).
   a device.
 
 ### Changed
+- `fully-encrypted` no longer exempts six printable bytes at the start, and
+  an HTTP request line followed by unparsable headers counts as HTTP; both
+  follow the December 2026 measurements.
 - Every address rule that matches a new flow applies, not only the first,
   so whitelist mode stacks with the hosting freeze.
 - The lab queues packets before routing, so TTL-1 fakes reach the model.

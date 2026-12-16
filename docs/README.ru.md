@@ -10,6 +10,7 @@
 | [stand.md](stand.md) | публичный стенд: подключение по WireGuard и веб-страница событий |
 | [configuration.md](configuration.md) | формат профилей, триггеры, действия |
 | [architecture.md](architecture.md) | крейты, модули, путь пакета |
+| [research/measurements-2026-12.md](research/measurements-2026-12.md) | наши замеры из российского дата-центра, декабрь 2026 |
 | [research/tspu-2026.md](research/tspu-2026.md) | модель ТСПУ 2026 года: источники, правила, что не вошло |
 | [research/tspu-device.md](research/tspu-device.md) | сама коробка: владелец, место в сети, байпас, управление, признаки |
 | [research/papers.md](research/papers.md) | опубликованные измерения и как каждое смоделировано |

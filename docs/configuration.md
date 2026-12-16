@@ -6,6 +6,7 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 
 | Profile | Models |
 |---|---|
+| `datacenter-2026.toml` | measured from a Russian datacenter in December 2026: silent SNI, Host and QUIC SNI drops, first hello decides, half of random first payloads cut, freeze near 25 KB, a data-only ban |
 | `tspu-2022.toml` | IMC 2022: SNI-I, SNI-II, SNI-IV, QUIC v1, IP blocking, measured timeouts |
 | `throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `community-2026.toml` | 2024–2026 reports: 16 KB freeze to hosting, /32 bans, SNI blocks over TCP and QUIC with reassembly |
@@ -20,9 +21,8 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 | `daytime-throttle-2025.toml` | flows to foreign hosting policed to 500 kbit/s from 09:00 to 23:00 Moscow time |
 | `overload-2026.toml` | a node that fails open above its capacity, plus an exemption list (press reports, unconfirmed) |
 
-`profiles/base/` holds bases that other profiles extend.
-
-`tspusim profile <file>` validates a profile and prints it in plain language.
+`profiles/base/` holds bases that other profiles extend. `tspusim profile
+<file>` validates a profile and prints it in plain language.
 
 ## Sections
 
@@ -178,7 +178,7 @@ their next packet, as when an operator switches whitelist mode on.
 | `outside` | `subnets` | a flow opens with the remote address in none of `subnets` |
 | `sni-outside` | `domains`, `match` | a ClientHello over TCP or QUIC has no SNI, or one not on the list (an SNI allow list) |
 | `hello-burst` | `count`, `window_secs` | `count` complete ClientHellos with the same SNI and JA4 reach one server address within `window_secs`, counted over all flows; hellos without SNI are not counted |
-| `protocol` | `protocols`, `min_len` (0) | a payload of at least `min_len` bytes is recognised as one of `wireguard`, `openvpn` or `fully-encrypted` |
+| `protocol` | `protocols`, `min_len` (0) | a payload of at least `min_len` bytes is recognised as one of `wireguard`, `openvpn`, `bad-handshake` or `fully-encrypted` |
 | `sustained-rate` | `direction` (`both`), `rate_bytes`, `window_secs` | the flow's IP bytes in `direction` (`upload`, `download` or `both`) reach `rate_bytes` in each of `window_secs` whole seconds in a row |
 
 `match` is `suffix` (default: the domain and its subdomains), `exact` or
@@ -219,14 +219,15 @@ enforcer drops it.
 bytes, 148 bytes in all. `openvpn` matches the client's hard reset (opcode
 7 or 10, key id 0) over UDP, or over TCP behind its two-byte length.
 Obfuscated forks such as AmneziaWG change exactly these bytes.
+`bad-handshake`: a TLS handshake record with no readable ClientHello.
 
 `fully-encrypted` judges only the first payload the client sends in a
 flow, and only when no protocol is recognised in it. The payload counts
 as random unless one of the exemptions of Wu et al. (USENIX Security
 2023) applies: on average fewer than 3.4 or more than 4.6 bits set per
-byte, six printable bytes at the start, more than half printable, or a
-run of more than 20 printable bytes. That is why a protocol-like prefix
-such as `POST /` defeats it. A random-looking payload is still opaque data
+byte, more than half printable, or a run of more than 20 printable
+bytes; six printable bytes at the start did not help in our December 2026
+measurement. An HTTP request line before garbage exempts it too. A random-looking payload is still opaque data
 for `unknown_abort_bytes`.
 
 ### Handshake bursts
@@ -269,6 +270,7 @@ widen_after = 2
 | `rst-response` | `hold_secs` | remote TCP packets lose their payload and become RST/ACK; remote UDP drops; local packets pass |
 | `drop-after` | `packets`, `hold_secs` | that many more packets pass, then all drop |
 | `drop` | `hold_secs` | every packet drops, the trigger included |
+| `drop-payload` | `hold_secs` | packets with data drop; the TCP handshake and bare ACKs pass |
 | `throttle` | `rate_bytes`, `burst_bytes` (3000), `hold_secs`, `direction` (`both`) | token-bucket policing of `direction`; excess drops, the other direction passes |
 | `freeze-after` | `bytes` or `packets` | the remote side passes up to the budget, then drops for the rest of the flow |
 | `block-address` | `allow_icmp` (false) | local packets to the address drop; local replies to connections it opened become RST/ACK |
