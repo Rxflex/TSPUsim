@@ -102,6 +102,21 @@ The decoy settles the flow (`decide_on = "first-hello"`), but the server
 answers every decoy. With 6 of them its replies pass 16 KB, and the
 `freeze-16k` rule for the hosting network stops the real handshake.
 
+## Fingerprints
+
+With `profiles/fingerprint-2026.toml`, whose JA4 stands in for a stale
+client fingerprint:
+
+| Client | Result |
+|---|---|
+| `curl https://x.com/` | `200`: another fingerprint, the SNI does not matter |
+| `probe.py 198.51.100.7 example.org` | dropped after the ClientHello |
+| `probe.py 198.51.100.7 example.org --classic` | handshake passes: the fingerprint changed |
+
+The JA4 of Python's hello depends on the OpenSSL version. If the second row
+passes on your machine, copy the JA4 from the `dpi saw` line into the
+profile.
+
 ## Link faults by hand
 
 While `lab.sh run` is going, `lab.sh ctl` sends link commands to the box:

@@ -9,6 +9,7 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 | `tspu-2022.toml` | IMC 2022: SNI-I, SNI-II, SNI-IV, QUIC v1, IP blocking, measured timeouts |
 | `throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `community-2026.toml` | 2024–2026 reports: 16 KB freeze to hosting, /32 bans, SNI blocks over TCP and QUIC with reassembly |
+| `fingerprint-2026.toml` | drop after a ClientHello with a listed JA4, whatever the SNI (stand-in hash) |
 | `quic-sni-2023.toml` | FOCI 2026: SNI read from decrypted QUIC Initials, QUIC v2 passes |
 | `whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
 | `asymmetric-2022.toml` | a box that sees only upstream traffic (IMC 2022 §7.1.1) |
@@ -130,6 +131,7 @@ rules (`destination`, `outside`) and one DPI rule can apply to the same flow.
 | `http-host` | `domains`, `match` | an HTTP request's `Host` matches |
 | `quic-v1` | `port` (443), `min_len` (1001) | a UDP payload to `port` starts with a QUIC v1 long header and is at least `min_len` bytes |
 | `quic-sni` | `domains`, `match` | the ClientHello of a decrypted QUIC v1 client Initial carries a matching SNI |
+| `tls-fingerprint` | `ja3`, `ja4` | a ClientHello over TCP or QUIC has a listed JA3 hash or JA4; a pattern ending in `*` matches by prefix |
 | `destination` | `subnets`, `ports` | a flow opens with the remote address in `subnets` (and port in `ports`, if set) |
 | `outside` | `subnets` | a flow opens with the remote address in none of `subnets` |
 
@@ -142,6 +144,18 @@ are joined in any order within one packet. A post-quantum ClientHello, as
 sent by current browsers and aioquic, needs two Initials; without
 `reassembly_bytes` its SNI is not read. Whether the real device joins
 Initials is not known. Versions other than 1 (draft-29, v2) are not read.
+
+### Fingerprints
+
+Every ClientHello the DPI reads, over TCP or QUIC, gets a JA3 hash
+(Salesforce) and a JA4 (FoxIO, BSD-3-Clause); the event stream prints both,
+so `tspusim analyze` tells you what to put into a rule. Values were checked
+against Wireshark 4.2 on curl, Python and aioquic hellos. For QUIC the JA4
+starts with `q`, as the JA4 specification says; Wireshark 4.2.2 prints `u`
+there. JA3 keeps wire order, so it changes on every connection of a client
+that shuffles extensions (Chrome); JA4 sorts and stays stable. A prefix such
+as `t13d1516h2_8daaf6152771_*` targets a client family by its version, counts
+and ciphers.
 
 ## Actions
 

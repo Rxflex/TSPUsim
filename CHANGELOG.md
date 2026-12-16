@@ -23,6 +23,9 @@ project uses [Semantic Versioning](https://semver.org/).
   frames joined in any order, and across Initials with `reassembly_bytes`;
   the new `quic-sni` trigger matches the SNI (FOCI 2026). `decide_on =
   "first-hello"` also applies to QUIC.
+- JA3 and JA4 fingerprints of every ClientHello over TCP or QUIC, shown in
+  the event stream and checked against Wireshark; the `tls-fingerprint`
+  trigger matches them, exactly or by prefix.
 - `[device]`: `capacity_pps` with `overload = "fail-open" | "fail-closed"`,
   and an `exempt` address list.
 - `[device] sees = "upstream" | "downstream"`: a box on an asymmetric path,
@@ -32,7 +35,7 @@ project uses [Semantic Versioning](https://semver.org/).
   `tspusim inline --control PATH` (`lab.sh ctl`).
 - Profiles: `tspu-2022`, `throttle-2021`, `community-2026`,
   `whitelist-mobile`, `overload-2026`, `asymmetric-2022`, `faulty-link`,
-  `quic-sni-2023`.
+  `quic-sni-2023`, `fingerprint-2026`.
 - `tspusim analyze`: replay pcap or pcapng captures with a timeline, a flow
   table, JSON output and an "after the device" capture.
 - `tspusim inline`: run the model on live traffic through Linux NFQUEUE.
@@ -42,7 +45,7 @@ project uses [Semantic Versioning](https://semver.org/).
   and fooled decoy-hello probes, `detect.py`, which finds a TSPU-like box by
   its fragment handling, `echo.py`, the echo-server experiment for
   asymmetric paths, and `quic.py`, real QUIC handshakes with optional decoy
-  Initials.
+  Initials. `probe.py --classic` changes the client's fingerprint.
 - Documentation: architecture, profiles, lab, ADRs, and research notes on
   papers, community reports, zapret-discord-youtube strategies and TSPU as
   a device.

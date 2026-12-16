@@ -57,7 +57,7 @@ For every packet `Engine::process(bytes, time)`:
    so does an exhausted `window`. With `reassembly_bytes` set, segments are
    joined until a TLS record is complete.
 5. **Match** (`engine/matcher`): DPI triggers (`sni`, `http-host`,
-   `quic-v1`, `quic-sni`) check the finding, subject to the rule's `when` condition.
+   `quic-v1`, `quic-sni`, `tls-fingerprint`) check the finding, subject to the rule's `when` condition.
 6. **Enforce** (`enforce`, `engine/apply`): each rule that fired leaves an
    enforcer on the flow. Every enforcer sees every packet; the harshest
    treatment wins (drop over RST/ACK over pass). Enforcers with a hold time
@@ -74,7 +74,7 @@ For every packet `Engine::process(bytes, time)`:
 | `device` | path visibility, the link and its bypass switch, capacity, exemption list |
 | `fragment` | IPv4 fragment queues, release with the first fragment's TTL |
 | `conntrack` | `Connection` state machine and timeouts |
-| `inspect` | `Finding`, the TLS/HTTP readers, QUIC Initial decryption and CRYPTO stream, `InspectionBudget` |
+| `inspect` | `Finding`, the ClientHello and HTTP readers, JA3/JA4, QUIC Initial decryption and CRYPTO stream, `InspectionBudget` |
 | `policy` | profile format, `Rule`, `Trigger`, `Action`, validation |
 | `enforce` | the `Enforcer` trait and one type per action |
 | `engine` | `Engine`, flows, rule matching, narration |

@@ -21,5 +21,6 @@ engine can model devices with and without reassembly.
 ## Consequences
 
 The reader is about 120 lines and reproduces the published blind spots. It
-is not a general TLS parser and must not be used as one. Fingerprinting
-(JA3/JA4) will need more fields from it.
+is not a general TLS parser and must not be used as one. Since December
+2026 it also collects the fields JA3 and JA4 need (ciphers, extensions,
+groups, point formats, signature algorithms, ALPN, supported versions).

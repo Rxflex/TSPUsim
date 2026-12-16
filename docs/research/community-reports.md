@@ -18,7 +18,7 @@ waves, hoster rate limits and CDN account bans. Sources:
 | Per-address ban | Mostly /32 since late August 2026 (earlier /24); TCP and often UDP dropped; ICMP frequently still answers; bans arrive in nightly waves | `block-address` with `allow_icmp = true` | `03-обход-тспу/итоги.md` |
 | Whitelist mode | Mobile default-deny; only listed networks reachable; lists differ per operator and change at /26–/31 granularity; switched on by region and time of day; DPI still runs on allowed traffic | `outside` trigger stacked with DPI rules | `03-обход-тспу/бс-подсети.md`, `05-хостинги/бс-подсети.md` |
 | Large ClientHello | ClientHellos with post-quantum key shares exceed one segment; SNI blocking still works on them; ClientHello fragmentation worked for about two days in November 2026, then stopped | `inspection.reassembly_bytes` | `08-хронология/2026-08.md`, `2026-11.md` |
-| Stale uTLS fingerprint | Old Chrome fingerprints from Xray/uTLS blocked from May 2026; current Chrome and Safari pass | roadmap | `03-обход-тспу/детект-fingerprint.md` |
+| Stale uTLS fingerprint | Old Chrome fingerprints from Xray/uTLS blocked from May 2026; current Chrome and Safari pass | `tls-fingerprint`, `fingerprint-2026.toml` | `03-обход-тспу/детект-fingerprint.md` |
 | Active certificate spoofing | Suspected Reality handshakes answered with the real certificate of the masquerade site | roadmap | `03-обход-тспу/детект-fingerprint.md` |
 | ClientHello cut on TCP/443 | About 30 % of connections for hours; other ports pass | roadmap | `08-хронология/2026-10.md` |
 | Port-specific UDP blocks | UDP/443 cut while UDP/8443 works on some operators; TCP and UDP policy flips week to week | partly: `destination` with `ports` | `05-хостинги/тспу-регионы.md` |
