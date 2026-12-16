@@ -130,7 +130,23 @@ impl Policy {
     /// # Errors
     /// Returns [`PolicyError`] if a file cannot be read or is invalid.
     pub fn load(path: &Path) -> Result<Self, PolicyError> {
-        Self::build(inherit::resolve(path)?.try_into()?)
+        let read = |p: &Path| {
+            std::fs::read_to_string(p)
+                .map_err(|source| PolicyError::Io { path: p.display().to_string(), source })
+        };
+        Self::load_with(path, &read)
+    }
+
+    /// Like [`Policy::load`], with files read by `read`: a browser or a test
+    /// can serve profiles from memory. `path` and `extends` resolve as paths.
+    ///
+    /// # Errors
+    /// Returns [`PolicyError`] if a profile cannot be read or is invalid.
+    pub fn load_with(
+        path: &Path,
+        read: &dyn Fn(&Path) -> Result<String, PolicyError>,
+    ) -> Result<Self, PolicyError> {
+        Self::build(inherit::resolve(path, read)?.try_into()?)
     }
 
     /// Parses and validates a TOML profile. `extends` needs a file; use

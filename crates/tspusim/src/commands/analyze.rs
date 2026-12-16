@@ -1,4 +1,3 @@
-use crate::capture;
 use crate::cli::Format;
 use crate::report::{self, Reporter, RunInfo, Totals};
 use anyhow::{Context, Result};
@@ -9,12 +8,10 @@ use std::fs::File;
 use std::io::BufWriter;
 use std::path::PathBuf;
 use std::time::Duration;
+use tspu_core::capture;
 use tspu_core::clock::StartTime;
-use tspu_core::{Engine, Policy, Released, Verdict};
-
-const SWEEP_EVERY: Duration = Duration::from_secs(1);
-/// Far enough past the last packet for every timeout to run out.
-const DRAIN: Duration = Duration::from_secs(3600);
+use tspu_core::engine::{Replay, Step};
+use tspu_core::{Engine, Policy, Verdict};
 
 /// Offline replay of a capture through the model.
 pub struct Analyze {
@@ -25,20 +22,22 @@ pub struct Analyze {
     pub clock: Option<StartTime>,
 }
 
-/// Run state: output file, held packets and counters.
-struct Replay<'a> {
+/// Output of a run: the after-capture, packets awaiting a verdict, counters.
+struct Output<'a> {
     out: Option<Writer>,
-    held: HashMap<u64, &'a [u8]>,
+    pending: HashMap<u64, (Duration, &'a [u8])>,
     reporter: Box<dyn Reporter>,
     totals: Totals,
 }
 
 impl Analyze {
     pub fn run(self) -> Result<()> {
-        let frames = capture::read_frames(&self.capture)?;
-        let mut run = Replay {
+        let bytes = std::fs::read(&self.capture)
+            .with_context(|| format!("cannot open {}", self.capture.display()))?;
+        let frames = capture::read_frames(&bytes).with_context(|| self.capture.display().to_string())?;
+        let mut run = Output {
             out: self.after.as_ref().map(open_writer).transpose()?,
-            held: HashMap::new(),
+            pending: HashMap::new(),
             reporter: report::for_format(self.format),
             totals: Totals::default(),
         };
@@ -56,41 +55,29 @@ impl Analyze {
                 engine.local_time(Duration::ZERO)
             ),
         });
-        let mut last_sweep = Duration::ZERO;
-        let mut now = Duration::ZERO;
+        let mut replay = Replay::new(engine);
         for frame in &frames {
             let Some(ip) = frame.ip() else {
                 run.totals.skipped += 1;
                 continue;
             };
-            now = frame.at.saturating_sub(start);
-            if now.saturating_sub(last_sweep) >= SWEEP_EVERY {
-                last_sweep = now;
-                let sweep = engine.sweep(now);
-                run.settle(&sweep.events, &sweep.released, frame.at)?;
-            }
-            let decision = engine.process(ip, now);
-            run.settle(&decision.events, &decision.released, frame.at)?;
-            if decision.verdict == Verdict::Hold {
-                run.held.insert(decision.id, ip);
-            } else {
-                run.write(frame.at, ip, &decision.verdict)?;
-            }
+            let step = replay.packet(ip, frame.at.saturating_sub(start));
+            run.pending.insert(step.id, (frame.at, ip));
+            run.settle(step)?;
         }
-        let sweep = engine.sweep(now + DRAIN);
-        run.settle(&sweep.events, &sweep.released, start + now)?;
-        run.reporter.finish(&engine.summaries(), &run.totals);
+        run.settle(replay.finish())?;
+        run.reporter.finish(&replay.summaries(), &run.totals);
         Ok(())
     }
 }
 
-impl Replay<'_> {
-    fn settle(&mut self, events: &[tspu_core::Event], released: &[Released], at: Duration) -> Result<()> {
-        for e in events {
+impl Output<'_> {
+    fn settle(&mut self, step: Step) -> Result<()> {
+        for e in &step.events {
             self.reporter.event(e);
         }
-        for r in released {
-            if let Some(ip) = self.held.remove(&r.id) {
+        for r in step.settled {
+            if let Some((at, ip)) = self.pending.remove(&r.id) {
                 self.write(at, ip, &r.verdict)?;
             }
         }

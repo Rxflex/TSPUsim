@@ -1,6 +1,5 @@
 //! `tspusim`: run the TSPU model over captures or inline on live traffic.
 
-mod capture;
 mod cli;
 mod commands;
 mod report;

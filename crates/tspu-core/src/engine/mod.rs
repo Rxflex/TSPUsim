@@ -7,10 +7,12 @@ mod gate;
 mod lottery;
 mod matcher;
 mod narrate;
+mod replay;
 mod schedule;
 mod shaping;
 
 pub use flow::{FlowStats, FlowSummary};
+pub use replay::{Replay, Step};
 
 use crate::clock::LocalTime;
 use crate::conntrack::{ConnState, Connection};

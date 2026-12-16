@@ -7,25 +7,31 @@ use toml::{Table, Value};
 
 const MAX_DEPTH: usize = 8;
 
-/// Reads a profile and the chain of profiles it extends into one table.
-pub(super) fn resolve(path: &Path) -> Result<Table, PolicyError> {
-    resolve_at(path, 0)
+/// Reads a profile, with `read`, and the chain of profiles it extends into
+/// one table.
+pub(super) fn resolve(
+    path: &Path,
+    read: &dyn Fn(&Path) -> Result<String, PolicyError>,
+) -> Result<Table, PolicyError> {
+    resolve_at(path, 0, read)
 }
 
-fn resolve_at(path: &Path, depth: usize) -> Result<Table, PolicyError> {
+fn resolve_at(
+    path: &Path,
+    depth: usize,
+    read: &dyn Fn(&Path) -> Result<String, PolicyError>,
+) -> Result<Table, PolicyError> {
     if depth > MAX_DEPTH {
         return Err(PolicyError::Invalid(format!(
             "{} extends too deep (more than {MAX_DEPTH} levels, or a loop)",
             path.display()
         )));
     }
-    let text = std::fs::read_to_string(path)
-        .map_err(|source| PolicyError::Io { path: path.display().to_string(), source })?;
-    let child: Table = toml::from_str(&text)?;
+    let child: Table = toml::from_str(&read(path)?)?;
     let Some(base) = parent(&child, path) else {
         return Ok(child);
     };
-    let mut merged = resolve_at(&base, depth + 1)?;
+    let mut merged = resolve_at(&base, depth + 1, read)?;
     merge(&mut merged, child);
     drop_rules(&mut merged);
     Ok(merged)
@@ -34,7 +40,7 @@ fn resolve_at(path: &Path, depth: usize) -> Result<Table, PolicyError> {
 /// The file named by `[profile] extends`, relative to the child.
 fn parent(child: &Table, path: &Path) -> Option<PathBuf> {
     let name = child.get("profile")?.get("extends")?.as_str()?;
-    Some(path.parent().unwrap_or(Path::new(".")).join(name))
+    Some(path.parent().unwrap_or(Path::new("")).join(name))
 }
 
 /// Child values win; tables merge key by key; rules merge by `id`: a child
