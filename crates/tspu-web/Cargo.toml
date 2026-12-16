@@ -1,0 +1,27 @@
+[package]
+description = "The TSPUsim model compiled to WebAssembly for the browser playground"
+name = "tspu-web"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tspu-core = { version = "0.1.0", path = "../tspu-core" }
+wasm-bindgen = "0.2.130"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.2", features = ["js"] }

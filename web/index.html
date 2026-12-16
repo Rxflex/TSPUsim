@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TSPUsim playground</title>
+<meta name="description" content="Send a crafted ClientHello or a capture through a model of the Russian TSPU, in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.6/dist/basecoat.cdn.min.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="style.css">
+<script>if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.classList.add("dark");</script>
+<script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.6/dist/js/all.min.js" defer></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>TSPUsim playground</h1>
+    <p>Send traffic through a model of the Russian TSPU and see what it reads and what it does. It all runs in this page; nothing is uploaded.</p>
+  </div>
+  <nav>
+    <a class="btn" data-variant="ghost" href="https://github.com/Rxflex/TSPUsim">GitHub</a>
+    <a class="btn" data-variant="ghost" href="https://github.com/Rxflex/TSPUsim/blob/main/docs/configuration.md">Profile format</a>
+    <button type="button" class="btn" data-variant="outline" id="theme" aria-label="Toggle dark mode">Theme</button>
+  </nav>
+</header>
+
+<main class="workspace">
+  <section class="inputs">
+    <div class="card">
+      <header>
+        <h2>Device</h2>
+        <p id="profile-desc">Loading the model…</p>
+      </header>
+      <section class="stack">
+        <div role="group" class="field">
+          <label for="profile">Profile</label>
+          <select id="profile" class="select w-full" disabled></select>
+        </div>
+        <div role="group" class="field">
+          <label for="clock">Local time at start</label>
+          <input id="clock" type="text" placeholder="now, or e.g. 10:59, sat 23:58">
+          <p>For profiles with rule hours.</p>
+        </div>
+        <details class="toml">
+          <summary>Edit the profile</summary>
+          <textarea id="toml" class="textarea" spellcheck="false" rows="16"></textarea>
+          <p class="hint">Edits apply to the next run. <button type="button" class="btn" data-variant="link" id="reset">Reset</button></p>
+        </details>
+      </section>
+    </div>
+
+    <div class="card">
+      <header>
+        <h2>Traffic</h2>
+        <p>Craft an exchange, or replay a capture.</p>
+      </header>
+      <section>
+        <div class="tabs" id="mode">
+          <nav role="tablist" aria-label="Traffic source">
+            <button type="button" role="tab" id="tab-craft" aria-controls="panel-craft" aria-selected="true" tabindex="0">Craft</button>
+            <button type="button" role="tab" id="tab-capture" aria-controls="panel-capture" aria-selected="false" tabindex="-1">Capture</button>
+          </nav>
+          <div role="tabpanel" id="panel-craft" aria-labelledby="tab-craft" tabindex="0">
+            <div class="presets" role="group" aria-label="Presets">
+              <button type="button" class="btn" data-size="sm" data-variant="outline" data-preset="blocked">Blocked SNI</button>
+              <button type="button" class="btn" data-size="sm" data-variant="outline" data-preset="split">Split hello</button>
+              <button type="button" class="btn" data-size="sm" data-variant="outline" data-preset="quic">QUIC + decoy</button>
+              <button type="button" class="btn" data-size="sm" data-variant="outline" data-preset="hosting">Hosting freeze</button>
+            </div>
+            <form id="craft" class="grid-form">
+              <div role="group" class="field wide">
+                <label for="sni">Server name (SNI)</label>
+                <input id="sni" name="sni" type="text" value="twitter.com" autocomplete="off">
+              </div>
+              <div role="group" class="field">
+                <label for="carrier">Transport</label>
+                <select id="carrier" name="carrier" class="select w-full">
+                  <option value="tcp">TLS over TCP</option>
+                  <option value="quic">QUIC v1</option>
+                </select>
+              </div>
+              <div role="group" class="field">
+                <label for="port">Port</label>
+                <input id="port" name="port" type="number" min="1" max="65535" value="443">
+              </div>
+              <div role="group" class="field">
+                <label for="server">Server address</label>
+                <input id="server" name="server" type="text" value="198.51.100.7">
+              </div>
+              <div role="group" class="field">
+                <label for="split">Split hello after (bytes)</label>
+                <input id="split" name="split" type="number" min="0" value="0">
+              </div>
+              <div role="group" class="field">
+                <label for="fake_sni">Decoy hello SNI</label>
+                <input id="fake_sni" name="fake_sni" type="text" placeholder="none">
+              </div>
+              <div role="group" class="field">
+                <label for="server_bytes">Server sends (bytes)</label>
+                <input id="server_bytes" name="server_bytes" type="number" min="0" value="32768">
+              </div>
+              <div role="group" class="field">
+                <label for="client_bytes">Client sends (bytes)</label>
+                <input id="client_bytes" name="client_bytes" type="number" min="0" value="0">
+              </div>
+              <div role="group" class="field wide" data-orientation="horizontal">
+                <input type="checkbox" id="post_quantum" name="post_quantum" role="switch" class="input">
+                <label for="post_quantum">Post-quantum key share (hello no longer fits one packet)</label>
+              </div>
+            </form>
+          </div>
+          <div role="tabpanel" id="panel-capture" aria-labelledby="tab-capture" tabindex="0" hidden>
+            <label class="drop" id="drop">
+              <input id="file" type="file" accept=".pcap,.pcapng,.cap">
+              <strong id="file-name">Drop a pcap or pcapng here, or choose a file</strong>
+              <span>Ethernet, Linux cooked or raw IP. Subscriber addresses must fall in the profile's <code>[network] local</code>.</span>
+            </label>
+            <button type="button" class="btn" data-variant="link" id="sample">Use the lab sample capture</button>
+          </div>
+        </div>
+      </section>
+      <footer>
+        <button type="button" class="btn w-full" id="run" disabled>Run through the box</button>
+      </footer>
+    </div>
+  </section>
+
+  <section class="results" aria-live="polite">
+    <div id="error" class="alert" data-variant="destructive" hidden>
+      <h2>Cannot run</h2>
+      <p id="error-text"></p>
+    </div>
+    <div id="empty" class="card empty-card">
+      <section>
+        <h2>Nothing sent yet</h2>
+        <p>Pick a preset or fill in the form, then run. Every packet shows up below with the verdict of the box, and the timeline explains each decision with its source.</p>
+      </section>
+    </div>
+    <div id="summary" class="summary" hidden></div>
+    <div class="card" id="packets-card" hidden>
+      <header><h2>Packets</h2><p id="packets-caption"></p></header>
+      <section class="table-container scroll">
+        <table class="table">
+          <thead><tr><th>Time</th><th></th><th>Packet</th><th class="num">Bytes</th><th>Box</th></tr></thead>
+          <tbody id="packets"></tbody>
+        </table>
+      </section>
+    </div>
+    <div class="card" id="timeline-card" hidden>
+      <header><h2>Timeline</h2><p>What the box saw and why it acted.</p></header>
+      <section><ol id="timeline" class="timeline"></ol></section>
+    </div>
+  </section>
+</main>
+<footer class="bottom">GPL-3.0-or-later · a research model, not the real device · rules cite their sources</footer>
+</body>
+</html>
