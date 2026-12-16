@@ -276,8 +276,8 @@ impl Engine {
         let pair = (p.src.min(p.dst), p.src.max(p.dst));
         let lottery = &mut self.lottery;
         let mut admit = |rule: &crate::policy::Rule| lottery.admit(rule, &mut flow, pair, now, events);
-        let hit = matcher::flow_start_rule(&self.policy, remote, p.flow_key().protocol(), &mut admit);
-        if let Some(hit) = hit {
+        let hits = matcher::flow_start_rules(&self.policy, remote, p.flow_key().protocol(), &mut admit);
+        for hit in hits {
             dpi::install(&self.policy, &mut flow, &hit, now, events);
         }
         flow

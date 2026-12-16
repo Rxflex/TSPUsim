@@ -131,3 +131,12 @@ fn an_sni_outside_the_allow_list_freezes_and_a_listed_one_passes() {
     handshake(&mut e, 443);
     assert!(!triggered(&mut e, &tcp(true, "A", &client_hello("m.ok.ru"), 443), 1));
 }
+
+#[test]
+fn a_rule_scoped_to_other_networks_leaves_the_flow_alone() {
+    let scoped = ALLOW
+        .replace("title = \"SNI allow list\"", "title = \"SNI allow list\"\nremote = [\"203.0.113.0/24\"]");
+    let mut e = engine(&scoped);
+    handshake(&mut e, 443);
+    assert!(!triggered(&mut e, &tcp(true, "A", &client_hello("example.org"), 443), 1));
+}

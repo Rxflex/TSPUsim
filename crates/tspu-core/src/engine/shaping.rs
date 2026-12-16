@@ -80,7 +80,7 @@ pub(super) fn observe(
         .rules
         .iter()
         .filter(|r| matches!(r.trigger, Trigger::SustainedRate { .. }))
-        .filter(|r| matcher::in_scope(r, protocol, remote.port))
+        .filter(|r| matcher::in_scope(r, protocol, remote))
         .filter(|r| !flow.enforcements.iter().any(|e| e.rule == r.id))
         .collect();
     let due = flow.meter.roll(&rules, now.as_secs());

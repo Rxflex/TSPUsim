@@ -60,8 +60,8 @@ pub(super) fn engage(
     let mut admit = |rule: &Rule| {
         rule.scheduled() && !installed.contains(&rule.id) && lottery.admit(rule, flow, pair, now, events)
     };
-    let hit = matcher::flow_start_rule(policy, remote, p.flow_key().protocol(), &mut admit);
-    if let Some(hit) = hit {
+    let hits = matcher::flow_start_rules(policy, remote, p.flow_key().protocol(), &mut admit);
+    for hit in hits {
         dpi::install(policy, flow, &hit, now, events);
     }
 }

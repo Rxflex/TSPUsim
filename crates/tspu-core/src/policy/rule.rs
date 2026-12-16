@@ -1,6 +1,7 @@
 use super::ban::BanSpec;
 use super::trigger::Trigger;
 use crate::clock::{LocalTime, Weekday, Window};
+use ipnet::IpNet;
 use serde::Deserialize;
 
 /// One behaviour of the device: what triggers it and what it does then.
@@ -32,6 +33,10 @@ pub struct Rule {
     /// Only flows to these remote ports; empty means all.
     #[serde(default)]
     pub ports: Vec<u16>,
+    /// Only flows whose remote address is inside one of these prefixes;
+    /// empty means all.
+    #[serde(default)]
+    pub remote: Vec<IpNet>,
     /// Only this transport.
     #[serde(default)]
     pub transport: Option<RuleTransport>,

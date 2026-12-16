@@ -114,6 +114,10 @@ fn scope(rule: &Rule) -> Option<String> {
         Some(RuleTransport::Udp) => parts.push("UDP only".to_owned()),
         None => {}
     }
+    if !rule.remote.is_empty() {
+        let list: Vec<String> = rule.remote.iter().map(ToString::to_string).collect();
+        parts.push(format!("remote in {}", list.join(", ")));
+    }
     if !rule.ports.is_empty() {
         let list: Vec<String> = rule.ports.iter().map(u16::to_string).collect();
         parts.push(format!("remote port {}", list.join(", ")));
@@ -152,7 +156,10 @@ fn trigger(t: &Trigger, when: Condition) -> String {
         }
         Trigger::Protocol { protocols, min_len } => {
             let names: Vec<String> = protocols.iter().map(ToString::to_string).collect();
-            format!("a {} payload of at least {min_len} B", names.join(" / "))
+            match min_len {
+                0 => format!("a {} payload", names.join(" / ")),
+                n => format!("a {} payload of at least {n} B", names.join(" / ")),
+            }
         }
         Trigger::HttpHost { .. } => "an HTTP request carries a listed Host".to_owned(),
         Trigger::QuicV1 { port, min_len } => {

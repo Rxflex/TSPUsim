@@ -20,7 +20,7 @@ pub(super) fn dpi_rule<'p>(
 ) -> Option<Hit<'p>> {
     let protocol = packet.flow_key().protocol();
     let candidates = policy.rules.iter().filter(|r| condition_holds(r.when, role_confused));
-    candidates.filter(|r| in_scope(r, protocol, remote.port)).find_map(|rule| {
+    candidates.filter(|r| in_scope(r, protocol, remote)).find_map(|rule| {
         let matched = match (&rule.trigger, finding) {
             (Trigger::ClientHello, f) if is_hello_start(f) => {
                 Some(format!("a ClientHello to port {} (any SNI)", remote.port))
@@ -67,39 +67,47 @@ pub(super) fn dpi_rule<'p>(
     })
 }
 
-/// Finds the first address rule that fires when a flow opens.
-pub(super) fn flow_start_rule<'p>(
+/// Finds every address rule that fires when a flow opens; their enforcers
+/// stack and the harshest outcome wins.
+pub(super) fn flow_start_rules<'p>(
     policy: &'p Policy,
     remote: Endpoint,
     protocol: Protocol,
     admit: &mut dyn FnMut(&Rule) -> bool,
-) -> Option<Hit<'p>> {
-    policy.rules.iter().filter(|r| in_scope(r, protocol, remote.port)).find_map(|rule| {
-        let matched = match &rule.trigger {
-            Trigger::Destination { subnets, ports } => {
-                let net = subnets.iter().find(|n| n.contains(&remote.ip))?;
-                let port_ok = ports.is_empty()
-                    || (matches!(protocol, Protocol::Tcp | Protocol::Udp) && ports.contains(&remote.port));
-                port_ok.then(|| format!("remote {} is inside {net}", remote.ip))
-            }
-            Trigger::Outside { subnets } => (!subnets.iter().any(|n| n.contains(&remote.ip)))
-                .then(|| format!("remote {} is not on the allow list", remote.ip)),
-            _ => None,
-        }?;
-        admit(rule).then_some(Hit { rule, matched })
-    })
+) -> Vec<Hit<'p>> {
+    policy
+        .rules
+        .iter()
+        .filter(|r| in_scope(r, protocol, remote))
+        .filter_map(|rule| {
+            let matched = match &rule.trigger {
+                Trigger::Destination { subnets, ports } => {
+                    let net = subnets.iter().find(|n| n.contains(&remote.ip))?;
+                    let port_ok = ports.is_empty()
+                        || (matches!(protocol, Protocol::Tcp | Protocol::Udp)
+                            && ports.contains(&remote.port));
+                    port_ok.then(|| format!("remote {} is inside {net}", remote.ip))
+                }
+                Trigger::Outside { subnets } => (!subnets.iter().any(|n| n.contains(&remote.ip)))
+                    .then(|| format!("remote {} is not on the allow list", remote.ip)),
+                _ => None,
+            }?;
+            admit(rule).then_some(Hit { rule, matched })
+        })
+        .collect()
 }
 
-/// True when the rule's `ports` and `transport` allow the flow.
-pub(super) fn in_scope(rule: &Rule, protocol: Protocol, remote_port: u16) -> bool {
+/// True when the rule's `remote`, `ports` and `transport` allow the flow.
+pub(super) fn in_scope(rule: &Rule, protocol: Protocol, remote: Endpoint) -> bool {
     let transport_ok = match rule.transport {
         None => true,
         Some(RuleTransport::Tcp) => protocol == Protocol::Tcp,
         Some(RuleTransport::Udp) => protocol == Protocol::Udp,
     };
     transport_ok
+        && (rule.remote.is_empty() || rule.remote.iter().any(|n| n.contains(&remote.ip)))
         && (rule.ports.is_empty()
-            || (matches!(protocol, Protocol::Tcp | Protocol::Udp) && rule.ports.contains(&remote_port)))
+            || (matches!(protocol, Protocol::Tcp | Protocol::Udp) && rule.ports.contains(&remote.port)))
 }
 
 fn is_hello_start(f: &Finding) -> bool {
