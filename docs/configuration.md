@@ -10,6 +10,8 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 | `throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `community-2026.toml` | 2024–2026 reports: 16 KB freeze to hosting, /32 bans, SNI blocks with reassembly |
 | `whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
+| `asymmetric-2022.toml` | a box that sees only upstream traffic (IMC 2022 §7.1.1) |
+| `faulty-link.toml` | a link that goes to bypass, is restored centrally, then degrades silently |
 | `overload-2026.toml` | a node that fails open above its capacity, plus an exemption list (press reports, unconfirmed) |
 
 `tspusim profile <file>` validates a profile and prints it in plain language.
@@ -69,9 +71,30 @@ not inspected by the DPI.
 
 | Key | Default | Meaning |
 |---|---|---|
+| `sees` | `both` | `upstream`: only packets from local addresses pass the box; `downstream`: only packets to them |
 | `capacity_pps` | `0` | packets per second the box filters; `0` is unlimited |
 | `overload` | `fail-open` | above capacity: `fail-open` passes packets unfiltered, `fail-closed` drops them |
 | `exempt` | `[]` | CIDR list; traffic to or from these addresses is never filtered |
+| `flap_secs` | `3` | how long the link is down when it switches to or from bypass |
+| `schedule` | `[]` | link commands at fixed times, see below |
+
+A box that does not see both directions takes a SYN/ACK as the start of a
+flow and its sender as the client, as the upstream-only boxes in IMC 2022
+did. Packets of the other direction never reach it, so actions on them do
+nothing: an upstream-only box cannot rewrite responses.
+
+Each `[[device.schedule]]` entry has `at_secs` (from the start of the run or
+of the capture) and a `command`:
+
+| `command` | Keys | Effect |
+|---|---|---|
+| `link-down` | | power or line fault: the link is down for `flap_secs`, then in bypass, where nothing is filtered |
+| `restore` | | the central operator returns the link to filtering, after a flap |
+| `degrade` | `loss` (0–1) | a silent fault: filtering goes on, but that share of all packets is lost |
+
+`tspusim inline --control PATH` takes the same commands live, one per
+datagram on a Unix socket (`degrade 0.9`); the lab wraps it as
+`lab.sh ctl`.
 
 Capacity is counted in one-second windows, so above it the first packets of
 each second are still filtered. Fail-open rests on press reports only.

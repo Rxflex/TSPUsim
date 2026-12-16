@@ -41,6 +41,7 @@ variables from the host.
 | `tspu-2022` | `curl http://203.0.113.66/` | hangs (IP block) |
 | `community-2026` | `curl -o /dev/null http://198.51.100.7/blob.bin` | about 16 KB arrive, then the transfer hangs |
 | `whitelist-mobile` | `curl http://198.51.100.200/` | hangs (outside the allow list) |
+| `asymmetric-2022` | `sudo lab/lab.sh client python3 lab/echo.py serve`, then `sudo lab/lab.sh net python3 lab/echo.py hello 100.64.0.2 play.google.com` | blocked after 6 round trips; with `tspu-2022` the flow is left alone |
 | `overload-2026` | the SNI-I `curl` above, during a UDP flood from the client | sometimes `200`: the node fails open; blocked again once the flood stops |
 
 ## Probing bypasses
@@ -76,6 +77,28 @@ Python's ClientHello carries a post-quantum key share and does not fit in one
 segment, so the 2022 model, which does not reassemble, never sees its SNI;
 curl's smaller ClientHello is blocked. That is why the 2026 profile
 reassembles: SNI blocking keeps working on modern browsers.
+
+## Link faults by hand
+
+While `lab.sh run` is going, `lab.sh ctl` sends link commands to the box:
+
+```bash
+sudo lab/lab.sh ctl link-down     # 3 s outage, then bypass: blocked sites open
+sudo lab/lab.sh ctl restore       # 3 s outage, then filtering again
+sudo lab/lab.sh ctl degrade 0.9   # silent fault: 90% of packets lost
+```
+
+Results with an SNI-I rule for twitter.com:
+
+| Link state | `curl` to twitter.com |
+|---|---|
+| filtering | reset |
+| link down | times out |
+| bypass | `200` |
+| restored | reset |
+| degraded, 50% loss | `ping` loses about 78% of round trips |
+
+`profiles/faulty-link.toml` runs the same sequence on a schedule.
 
 ## Detecting the box
 

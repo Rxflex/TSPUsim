@@ -21,22 +21,29 @@ project uses [Semantic Versioning](https://semver.org/).
   and releases held packets by id.
 - `[device]`: `capacity_pps` with `overload = "fail-open" | "fail-closed"`,
   and an `exempt` address list.
+- `[device] sees = "upstream" | "downstream"`: a box on an asymmetric path,
+  which takes a SYN/ACK as the opening packet (IMC 2022 §7.1.1).
+- The link and its bypass switch: `link-down`, `restore` and
+  `degrade LOSS` commands, on a schedule in the profile or live through
+  `tspusim inline --control PATH` (`lab.sh ctl`).
 - Profiles: `tspu-2022`, `throttle-2021`, `community-2026`,
-  `whitelist-mobile`, `overload-2026`.
+  `whitelist-mobile`, `overload-2026`, `asymmetric-2022`, `faulty-link`.
 - `tspusim analyze`: replay pcap or pcapng captures with a timeline, a flow
   table, JSON output and an "after the device" capture.
 - `tspusim inline`: run the model on live traffic through Linux NFQUEUE.
 - `tspusim profile`: validate and describe a profile.
 - Lab: three network namespaces, a threaded test server with a UDP echo,
   `probe.py` for ClientHello segmentation, record fragmentation, junk-prefix
-  and fooled decoy-hello probes, and `detect.py`, which finds a TSPU-like
-  box by its fragment handling.
+  and fooled decoy-hello probes, `detect.py`, which finds a TSPU-like box by
+  its fragment handling, and `echo.py`, the echo-server experiment for
+  asymmetric paths.
 - Documentation: architecture, profiles, lab, ADRs, and research notes on
   papers, community reports, zapret-discord-youtube strategies and TSPU as
   a device.
 
 ### Changed
 - The lab queues packets before routing, so TTL-1 fakes reach the model.
+- `lab.sh run` rebuilds the release binary when cargo is available.
 - `Engine::sweep` returns a `Sweep` with events and released packets.
 
 ### Fixed

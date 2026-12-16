@@ -45,10 +45,11 @@ without a Russian connection.
   segmentation, TLS record fragmentation, junk prefix, fooled decoy hellos
   as in zapret) to show which DPI weakness each technique uses.
 - **The box, not just its DPI:** IPv4 fragment queues with the 45-fragment
-  limit and TTL rewrite, a capacity that fails open or closed, and the
-  central exemption list; `lab/detect.py` finds a TSPU-like box on a path
+  limit and TTL rewrite, a capacity that fails open or closed, the central
+  exemption list, boxes that see one direction of an asymmetric path, and a
+  link that goes to bypass or degrades on command; `lab/detect.py` finds a TSPU-like box on a path
   by its fragment handling.
-- **Editable profiles:** devices are TOML files; five ship, from the 2021
+- **Editable profiles:** devices are TOML files; seven ship, from the 2021
   throttler to 2026 mobile whitelists and overloaded nodes.
 
 ## Quick start
@@ -103,6 +104,8 @@ Behaviour lives in profiles, not environment variables:
 | `profiles/throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `profiles/community-2026.toml` | 16 KB freeze to hosting, /32 bans, SNI blocks with reassembly |
 | `profiles/whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
+| `profiles/asymmetric-2022.toml` | a box that sees only upstream traffic: over-blocks subscriber servers |
+| `profiles/faulty-link.toml` | a link that goes to bypass, comes back, then degrades silently |
 | `profiles/overload-2026.toml` | a node that fails open above its capacity (press reports, unconfirmed) |
 
 The format (triggers, actions, timeouts) is described in

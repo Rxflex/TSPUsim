@@ -34,9 +34,11 @@ flowchart LR
 
 For every packet `Engine::process(bytes, time)`:
 
-0. **Device** (`device`): the packet counts against `capacity_pps`; above it
-   the box fails open or closed and nothing below runs. Traffic of an
-   address in `exempt` passes.
+0. **Device** (`device`, `engine/gate`): a packet from a direction the box
+   does not see (`sees`) passes untouched. The link state comes next: lost
+   during an outage, passed in bypass, sometimes lost when degraded. Then
+   the packet counts against `capacity_pps`; above it the box fails open or
+   closed. Traffic of an address in `exempt` passes.
 1. **Decode** (`packet`): IPv4/IPv6, TCP/UDP/ICMP. IPv4 fragments go to the
    fragment queues (`fragment`), which answer `Verdict::Hold` and later
    release each held packet by its id in `Decision::released` or in the
@@ -68,7 +70,7 @@ For every packet `Engine::process(bytes, time)`:
 |---|---|
 | `packet` | `Packet`, `FlowKey`, decoding, the RST/ACK rewrite |
 | `network` | `Side`, `NetworkMap` |
-| `device` | capacity, overload behaviour, exemption list |
+| `device` | path visibility, the link and its bypass switch, capacity, exemption list |
 | `fragment` | IPv4 fragment queues, release with the first fragment's TTL |
 | `conntrack` | `Connection` state machine and timeouts |
 | `inspect` | `Finding`, the TLS/HTTP/QUIC readers, `InspectionBudget` |

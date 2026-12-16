@@ -131,13 +131,13 @@ Human Rights Watch, [*Disrupted, Throttled, and Blocked*](https://www.hrw.org/re
 | Fragment queues: buffering, 45-fragment limit, duplicate and overlap drop, 5 s timeout, TTL rewrite | `[fragments]`, `tspu-core::fragment` |
 | Capacity with fail-open or fail-closed above it | `[device] capacity_pps`, `overload` |
 | Exemption list | `[device] exempt` |
+| A box that sees one direction and takes a SYN/ACK as the opening packet | `[device] sees`, `asymmetric-2022.toml`, `lab/echo.py` |
+| Bypass switch: outage, bypass, central restore, silent fault | `[device] schedule`, `inline --control`, `faulty-link.toml` |
 | Injected RST/ACK keeps TTL, seq and ack | `packet::to_rst_ack` |
 | Whitelist by address | `whitelist-mobile.toml` |
 | Detecting the box by fragments | `lab/detect.py` |
 
-Planned (see the [roadmap](../roadmap.md)): asymmetric paths with an
-upstream-only box, a bypass state machine with flaps and silent faults,
-versioned rule pushes from a central controller, schedules that switch to
+Planned (see the [roadmap](../roadmap.md)): versioned rule pushes from a central controller, schedules that switch to
 whitelist mode, and profile inheritance by operator and region.
 
 ## Gaps
