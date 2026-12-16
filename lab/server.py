@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lab web server: HTTP on 80 and HTTPS on 443 (any SNI), one thread per
 connection, so a connection the box left half-open does not stall others.
-Also a UDP echo on port 7 for lab/detect.py.
+HTTPS also on 8443, and a UDP echo on port 7 for lab/detect.py.
 
   server.py DIR CERT KEY
 """
@@ -40,6 +40,7 @@ def main() -> None:
     ctx.load_cert_chain(cert, key)
     threading.Thread(target=serve, args=(80, root, None), daemon=True).start()
     threading.Thread(target=echo, args=(7,), daemon=True).start()
+    threading.Thread(target=serve, args=(8443, root, ctx), daemon=True).start()
     serve(443, root, ctx)
 
 

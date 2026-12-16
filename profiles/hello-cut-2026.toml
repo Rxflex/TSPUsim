@@ -1,0 +1,49 @@
+# The "Hello cut" of October-December 2026 and port-specific UDP blocks,
+# from community reports. Any ClientHello on TCP/443 is dropped for about
+# 30% of connections, whatever the SNI; other ports pass. UDP/443 to the
+# hosting network is cut while UDP/8443 works.
+# Reports also say a cut node stays cut "for a couple of hours"; to model
+# that instead of per-connection chance, add `sticky_secs = 7200`, which
+# keeps the draw for a client and server address pair.
+
+[profile]
+name = "hello-cut-2026"
+description = "ClientHello dropped on TCP/443 for 30% of connections; UDP/443 cut, UDP/8443 open"
+
+[network]
+local = ["100.64.0.0/10"]
+
+[inspection]
+# Modern ClientHellos span two segments; the cut still sees their start.
+reassembly_bytes = 16384
+
+[references.bedolaga]
+title = "Bedolaga Social Club knowledge base: chronology and regional reports"
+url = "https://github.com/Rxflex/BedolagaBD/tree/main/docs"
+note = "B9 Hello cut on TCP/443 (~30% of connections, 28 Oct - 5 Dec 2026); B11 UDP/443 cut, UDP/8443 works"
+
+[[rule]]
+id = "hello-cut"
+title = "ClientHello cut on TCP/443"
+reference = "bedolaga"
+transport = "tcp"
+ports = [443]
+share = 0.3
+[rule.trigger]
+kind = "client-hello"
+[rule.action]
+kind = "drop"
+hold_secs = 60
+
+[[rule]]
+id = "udp-443"
+title = "UDP/443 to hosting cut"
+reference = "bedolaga"
+transport = "udp"
+ports = [443]
+[rule.trigger]
+kind = "destination"
+subnets = ["198.51.100.0/24"]
+[rule.action]
+kind = "drop"
+hold_secs = 120
