@@ -6,7 +6,7 @@ mod rule;
 mod settings;
 
 pub use domain::{DomainSet, MatchMode};
-pub use rule::{Action, Condition, Rule, RuleTransport, Trigger};
+pub use rule::{Action, Condition, Direction, Rule, RuleTransport, Trigger};
 pub use settings::{ConntrackTimeouts, DecideOn, InspectionSettings};
 
 use crate::device::{DeviceSettings, LinkCommand};
@@ -182,6 +182,14 @@ impl Policy {
                 }
                 Trigger::TlsFingerprint { ja3, ja4 } if ja3.is_empty() && ja4.is_empty() => {
                     return Err(PolicyError::Invalid(format!("rule `{}` lists no fingerprints", rule.id)));
+                }
+                Trigger::SustainedRate { rate_bytes, window_secs, .. }
+                    if *rate_bytes == 0 || *window_secs == 0 =>
+                {
+                    return Err(PolicyError::Invalid(format!(
+                        "rule `{}` needs a non-zero rate and window",
+                        rule.id
+                    )));
                 }
                 Trigger::Destination { subnets, .. } | Trigger::Outside { subnets } if subnets.is_empty() => {
                     return Err(PolicyError::Invalid(format!("rule `{}` has no subnets", rule.id)));

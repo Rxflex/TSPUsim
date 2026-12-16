@@ -50,6 +50,31 @@ pub enum RuleTransport {
     Udp,
 }
 
+/// Direction of traffic, seen from the subscriber.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Direction {
+    /// Packets sent by the local (subscriber) side.
+    Upload,
+    /// Packets sent by the remote side.
+    Download,
+    /// Both directions.
+    #[default]
+    Both,
+}
+
+impl Direction {
+    /// True when a packet from `local_sender` (true for the local side)
+    /// travels in this direction.
+    pub fn covers(self, local_sender: bool) -> bool {
+        match self {
+            Self::Upload => local_sender,
+            Self::Download => !local_sender,
+            Self::Both => true,
+        }
+    }
+}
+
 /// Connection state a DPI rule requires.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -109,6 +134,17 @@ pub enum Trigger {
         #[serde(default = "default_quic_min_len")]
         min_len: usize,
     },
+    /// The flow's rate in one direction stayed at or above `rate_bytes` for
+    /// `window_secs` whole seconds in a row (upload shaping, `BedolagaBD` B15).
+    SustainedRate {
+        /// Direction measured.
+        #[serde(default)]
+        direction: Direction,
+        /// Bytes per second (whole IP packets) that count as sustained.
+        rate_bytes: u64,
+        /// Seconds in a row the rate must hold.
+        window_secs: u64,
+    },
     /// Remote address outside every one of these prefixes, checked at flow
     /// start. Models whitelist mode ("белые списки"): only listed networks
     /// stay reachable.
@@ -156,8 +192,12 @@ pub enum Action {
         /// Idle seconds before the device forgets the block.
         hold_secs: u64,
     },
-    /// SNI-III: a policer drops packets above a byte rate, both directions.
+    /// SNI-III: a policer drops packets above a byte rate, in both
+    /// directions unless `direction` narrows it (upload shaping).
     Throttle {
+        /// Direction policed; the other passes untouched.
+        #[serde(default)]
+        direction: Direction,
         /// Allowed rate in bytes per second.
         rate_bytes: u64,
         /// Bucket size in bytes.

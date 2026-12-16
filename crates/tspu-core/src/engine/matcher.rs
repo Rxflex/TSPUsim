@@ -79,7 +79,7 @@ pub(super) fn flow_start_rule<'p>(
 }
 
 /// True when the rule's `ports` and `transport` allow the flow.
-fn in_scope(rule: &Rule, protocol: Protocol, remote_port: u16) -> bool {
+pub(super) fn in_scope(rule: &Rule, protocol: Protocol, remote_port: u16) -> bool {
     let transport_ok = match rule.transport {
         None => true,
         Some(RuleTransport::Tcp) => protocol == Protocol::Tcp,

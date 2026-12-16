@@ -56,6 +56,8 @@ pub(super) struct Flow {
     pub crypto: CryptoStream,
     /// Outcome of each share-limited rule's draw for this flow.
     pub draws: Vec<(String, bool)>,
+    /// Per-second byte meter for rate-triggered rules.
+    pub meter: super::shaping::Meter,
     /// Last DPI observation, to avoid repeating it for every packet.
     pub last_note: Option<String>,
 }

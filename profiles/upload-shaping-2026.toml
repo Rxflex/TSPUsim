@@ -1,0 +1,36 @@
+# Upload shaping, from community reports: once an upload holds a high rate
+# for about ten minutes, the device caps it; downloads are not touched.
+# Reports give 300-500 Mbit/s as the trigger and 200 Mbit/s as the cap.
+# The policer drops what does not fit, so the sender's TCP backs off to
+# the cap rather than the link staying full.
+# For a quick lab run, lower rate_bytes and window_secs (see docs/lab.md).
+
+[profile]
+name = "upload-shaping-2026"
+description = "Uploads held above 300 Mbit/s for 10 minutes capped to 200 Mbit/s; downloads untouched"
+
+[network]
+local = ["100.64.0.0/10"]
+
+[references.bedolaga]
+title = "Bedolaga Social Club knowledge base: chronology and regional reports"
+url = "https://github.com/Rxflex/BedolagaBD/tree/main/docs"
+note = "B15 upload shaping: sustained 300-500 Mbit/s for ~10 min capped to 200 Mbit/s; downloads not shaped"
+
+[[rule]]
+id = "upload-cap"
+title = "Sustained upload capped"
+reference = "bedolaga"
+[rule.trigger]
+kind = "sustained-rate"
+direction = "upload"
+# 300 Mbit/s of IP packets, held for ten minutes.
+rate_bytes = 37500000
+window_secs = 600
+[rule.action]
+kind = "throttle"
+direction = "upload"
+# 200 Mbit/s, with a bucket of about 100 ms of traffic.
+rate_bytes = 25000000
+burst_bytes = 2500000
+hold_secs = 300

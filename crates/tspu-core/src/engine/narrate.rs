@@ -2,7 +2,7 @@
 
 use crate::enforce::Treatment;
 use crate::inspect::{Finding, StopReason};
-use crate::policy::{Action, InspectionSettings};
+use crate::policy::{Action, Direction, InspectionSettings};
 
 pub(super) fn finding(f: &Finding) -> Option<String> {
     Some(match f {
@@ -81,10 +81,13 @@ pub(super) fn action(a: &Action) -> String {
         Action::Drop { hold_secs } => {
             format!("every packet of the flow drops, this one too; forgotten after {hold_secs} s idle")
         }
-        Action::Throttle { rate_bytes, hold_secs, .. } => {
-            format!(
-                "packets above {rate_bytes} B/s are dropped in both directions; forgotten after {hold_secs} s idle"
-            )
+        Action::Throttle { direction, rate_bytes, hold_secs, .. } => {
+            let way = match direction {
+                Direction::Upload => "on upload (downloads untouched)",
+                Direction::Download => "on download (uploads untouched)",
+                Direction::Both => "in both directions",
+            };
+            format!("packets above {rate_bytes} B/s are dropped {way}; forgotten after {hold_secs} s idle")
         }
         Action::FreezeAfter { bytes: Some(n), .. } => {
             format!("after {n} payload bytes from the remote side, its packets stop arriving")

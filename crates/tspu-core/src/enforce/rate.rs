@@ -1,11 +1,14 @@
 use super::{Enforcer, PacketContext, Treatment};
 use crate::network::Side;
+use crate::policy::Direction;
 use std::time::Duration;
 
-/// SNI-III: a token-bucket policer over both directions. Packets that find
-/// the bucket empty are dropped, not queued (IMC 2021, §6.1).
+/// SNI-III: a token-bucket policer. Packets that find the bucket empty are
+/// dropped, not queued (IMC 2021, §6.1). Packets in the other direction
+/// pass without spending tokens.
 #[derive(Debug)]
 pub struct Throttle {
+    direction: Direction,
     rate: f64,
     burst: f64,
     tokens: f64,
@@ -16,9 +19,16 @@ pub struct Throttle {
 impl Throttle {
     /// Builds a policer with a full bucket.
     #[allow(clippy::cast_precision_loss)]
-    pub fn new(rate_bytes: u64, burst_bytes: u64, hold_secs: u64, now: Duration) -> Self {
+    pub fn new(
+        direction: Direction,
+        rate_bytes: u64,
+        burst_bytes: u64,
+        hold_secs: u64,
+        now: Duration,
+    ) -> Self {
         let burst = burst_bytes as f64;
         Self {
+            direction,
             rate: rate_bytes as f64,
             burst,
             tokens: burst,
@@ -31,6 +41,9 @@ impl Throttle {
 impl Enforcer for Throttle {
     #[allow(clippy::cast_precision_loss)]
     fn apply(&mut self, p: &PacketContext) -> Treatment {
+        if !self.direction.covers(p.sender == Side::Local) {
+            return Treatment::Pass;
+        }
         let elapsed = p.now.saturating_sub(self.last).as_secs_f64();
         self.last = self.last.max(p.now);
         self.tokens = (self.tokens + elapsed * self.rate).min(self.burst);

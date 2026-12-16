@@ -107,6 +107,10 @@ fn trigger(t: &Trigger, when: Condition) -> String {
         Trigger::QuicV1 { port, min_len } => {
             format!("a QUIC v1 packet of at least {min_len} B goes to UDP/{port}")
         }
+        Trigger::SustainedRate { direction, rate_bytes, window_secs } => {
+            let way = format!("{direction:?}").to_lowercase();
+            format!("{way} stays at or above {rate_bytes} B/s for {window_secs} s")
+        }
         Trigger::Destination { subnets, .. } => {
             format!("a flow opens to {} listed prefix(es)", subnets.len())
         }
@@ -130,7 +134,9 @@ fn action(a: &Action) -> String {
             format!("{packets} packets pass, then all drop ({hold_secs} s)")
         }
         Action::Drop { hold_secs } => format!("all packets drop ({hold_secs} s)"),
-        Action::Throttle { rate_bytes, .. } => format!("policed to {rate_bytes} B/s"),
+        Action::Throttle { direction, rate_bytes, .. } => {
+            format!("policed to {rate_bytes} B/s ({})", format!("{direction:?}").to_lowercase())
+        }
         Action::FreezeAfter { bytes: Some(n), .. } => format!("remote side frozen after {n} B"),
         Action::FreezeAfter { packets, .. } => {
             format!("remote side frozen after {} packets", packets.unwrap_or(0))

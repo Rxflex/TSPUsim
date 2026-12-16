@@ -64,8 +64,8 @@ pub fn for_action(action: &Action, now: Duration) -> Box<dyn Enforcer> {
         Action::RstResponse { hold_secs } => Box::new(RstResponses::new(hold_secs)),
         Action::DropAfter { packets, hold_secs } => Box::new(DropAfter::new(packets, hold_secs)),
         Action::Drop { hold_secs } => Box::new(DropAll::new(hold_secs)),
-        Action::Throttle { rate_bytes, burst_bytes, hold_secs } => {
-            Box::new(Throttle::new(rate_bytes, burst_bytes, hold_secs, now))
+        Action::Throttle { direction, rate_bytes, burst_bytes, hold_secs } => {
+            Box::new(Throttle::new(direction, rate_bytes, burst_bytes, hold_secs, now))
         }
         Action::FreezeAfter { bytes, packets } => Box::new(match (bytes, packets) {
             (_, Some(n)) => FreezeAfter::packets(n),

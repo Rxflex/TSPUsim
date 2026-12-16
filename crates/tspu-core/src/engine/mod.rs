@@ -7,6 +7,7 @@ mod gate;
 mod lottery;
 mod matcher;
 mod narrate;
+mod shaping;
 
 pub use flow::{FlowStats, FlowSummary};
 
@@ -181,6 +182,7 @@ impl Engine {
             );
         }
         dpi::inspect(policy, &mut self.lottery, flow, p, sender, now, events);
+        shaping::observe(policy, &mut self.lottery, flow, p, sender, now, events);
         let ctx = PacketContext {
             sender,
             initiator: flow.conn.initiator(),
@@ -225,6 +227,7 @@ impl Engine {
             reassembly: Vec::new(),
             draws: Vec::new(),
             crypto: CryptoStream::default(),
+            meter: shaping::Meter::default(),
             last_note: None,
         };
         let remote = if sender == Side::Local { to } else { from };
