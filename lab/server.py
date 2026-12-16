@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Lab web server: HTTP on 80 and HTTPS on 443 (any SNI), one thread per
 connection, so a connection the box left half-open does not stall others.
+Also a UDP echo on port 7 for lab/detect.py.
 
   server.py DIR CERT KEY
 """
 import functools
+import socket
 import http.server
 import ssl
 import sys
@@ -24,11 +26,20 @@ def serve(port: int, root: str, tls: ssl.SSLContext | None) -> None:
     httpd.serve_forever()
 
 
+def echo(port: int) -> None:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(("0.0.0.0", port))
+    while True:
+        data, peer = sock.recvfrom(65535)
+        sock.sendto(data, peer)
+
+
 def main() -> None:
     root, cert, key = sys.argv[1:4]
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(cert, key)
     threading.Thread(target=serve, args=(80, root, None), daemon=True).start()
+    threading.Thread(target=echo, args=(7,), daemon=True).start()
     serve(443, root, ctx)
 
 
