@@ -31,6 +31,18 @@ pub(super) fn dpi_rule<'p>(
             (Trigger::HttpHost { domains }, Finding::HttpRequest { host: Some(host) }) => {
                 domains.find(host).map(|p| format!("Host `{host}` matches `{p}`"))
             }
+            (
+                Trigger::SniOutside { domains },
+                Finding::TlsClientHello { sni, .. } | Finding::QuicInitial { sni, .. },
+            ) => match sni {
+                Some(host) if domains.find(host).is_some() => None,
+                Some(host) => Some(format!("SNI `{host}` is not on the allow list")),
+                None => Some("a ClientHello without SNI, so not on the allow list".to_owned()),
+            },
+            (Trigger::Protocol { protocols, min_len }, Finding::Protocol { protocol, len }) => {
+                (protocols.contains(protocol) && len >= min_len)
+                    .then(|| format!("{protocol} payload of {len} bytes"))
+            }
             (Trigger::QuicSni { domains }, Finding::QuicInitial { sni: Some(host), .. }) => {
                 domains.find(host).map(|p| format!("QUIC Initial SNI `{host}` matches `{p}`"))
             }

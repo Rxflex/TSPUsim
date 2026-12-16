@@ -4,11 +4,13 @@ mod budget;
 mod fingerprint;
 mod http;
 mod quic;
+mod signature;
 mod tls;
 
 pub use budget::{InspectionBudget, StopReason};
 pub use fingerprint::Fingerprint;
 pub use quic::CryptoStream;
+pub use signature::{Protocol, looks_random};
 pub use tls::ClientHello;
 
 use serde::Serialize;
@@ -68,6 +70,14 @@ pub enum Finding {
         /// ClientHello bytes needed.
         need: usize,
     },
+    /// A protocol recognised by its handshake bytes, or a first client
+    /// payload that looks fully encrypted.
+    Protocol {
+        /// The protocol.
+        protocol: Protocol,
+        /// Payload size.
+        len: usize,
+    },
     /// Nothing the DPI understands.
     Unknown {
         /// Payload size.
@@ -79,6 +89,15 @@ impl Finding {
     /// True for payloads of protocols the DPI parses.
     pub fn is_recognised(&self) -> bool {
         !matches!(self, Self::Unknown { .. })
+    }
+
+    /// Payload size of data the DPI cannot parse (unknown or fully
+    /// encrypted), which may end inspection.
+    pub fn opaque_len(&self) -> Option<usize> {
+        match self {
+            Self::Unknown { len } | Self::Protocol { protocol: Protocol::FullyEncrypted, len } => Some(*len),
+            _ => None,
+        }
     }
 
     /// UDP payload size, for any QUIC v1 finding.
@@ -110,12 +129,19 @@ impl Finding {
 /// Classifies a UDP payload. QUIC CRYPTO data goes into `stream`, which
 /// may hold data from earlier packets of the flow.
 pub fn classify_datagram(payload: &[u8], stream: &mut CryptoStream) -> Finding {
-    quic::classify(payload, stream).unwrap_or(Finding::Unknown { len: payload.len() })
+    let len = payload.len();
+    signature::datagram(payload)
+        .map(|protocol| Finding::Protocol { protocol, len })
+        .or_else(|| quic::classify(payload, stream))
+        .unwrap_or(Finding::Unknown { len })
 }
 
 /// Classifies a TCP payload.
 pub fn classify_stream(payload: &[u8]) -> Finding {
     tls::classify(payload)
         .or_else(|| http::classify(payload))
+        .or_else(|| {
+            signature::stream(payload).map(|protocol| Finding::Protocol { protocol, len: payload.len() })
+        })
         .unwrap_or(Finding::Unknown { len: payload.len() })
 }

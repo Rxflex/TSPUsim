@@ -1,7 +1,7 @@
 //! Plain-language text for trace events.
 
 use crate::enforce::Treatment;
-use crate::inspect::{Finding, StopReason};
+use crate::inspect::{Finding, Protocol, StopReason};
 use crate::policy::{Action, Direction, InspectionSettings};
 
 pub(super) fn finding(f: &Finding) -> Option<String> {
@@ -36,6 +36,10 @@ pub(super) fn finding(f: &Finding) -> Option<String> {
                 "QUIC v1 Initial, decrypted: {have} of {need} ClientHello bytes, the rest is in later packets"
             )
         }
+        Finding::Protocol { protocol: Protocol::FullyEncrypted, len } => {
+            format!("first payload of {len} bytes matches no protocol and looks random: fully encrypted")
+        }
+        Finding::Protocol { protocol, len } => format!("{protocol} handshake, {len} bytes"),
         Finding::Unknown { .. } => return None,
     })
 }
@@ -45,6 +49,7 @@ pub(super) fn observed_label(f: &Finding) -> Option<String> {
         Finding::TlsClientHello { sni: Some(h), .. } => Some(format!("TLS SNI {h}")),
         Finding::HttpRequest { host: Some(h) } => Some(format!("HTTP Host {h}")),
         Finding::QuicInitial { sni: Some(h), .. } => Some(format!("QUIC SNI {h}")),
+        Finding::Protocol { protocol, .. } => Some(protocol.to_string()),
         Finding::QuicV1 { .. } | Finding::QuicInitial { .. } | Finding::QuicPartial { .. } => {
             Some("QUIC v1".into())
         }

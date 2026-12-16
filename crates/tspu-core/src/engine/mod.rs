@@ -2,6 +2,7 @@
 
 mod apply;
 mod bans;
+mod burst;
 mod dpi;
 mod flow;
 mod gate;
@@ -26,6 +27,7 @@ use crate::packet::{self, FlowKey, Packet, Transport};
 use crate::policy::Policy;
 use crate::trace::{Event, EventKind};
 use bans::BanList;
+use burst::Bursts;
 use flow::Flow;
 use lottery::Lottery;
 use std::collections::{HashMap, HashSet};
@@ -78,6 +80,7 @@ pub struct Engine {
     lottery: Lottery,
     exempt_seen: HashSet<FlowKey>,
     bans: BanList,
+    bursts: Bursts,
     next_id: u64,
     /// Unix time at `now` = 0.
     clock: Duration,
@@ -98,6 +101,7 @@ impl Engine {
             lottery,
             exempt_seen: HashSet::new(),
             bans: BanList::default(),
+            bursts: Bursts::default(),
             next_id: 0,
             clock: Duration::ZERO,
         }
@@ -162,6 +166,7 @@ impl Engine {
             self.flows.iter().filter(|(_, f)| f.expired(now, timeouts)).map(|(k, _)| *k).collect();
         let mut events: Vec<Event> = stale.into_iter().filter_map(|k| self.retire(k, now)).collect();
         self.bans.sweep(now, &mut events);
+        self.bursts.sweep(now);
         self.link.tick(now, &mut events);
         let released = self.fragments.sweep(&self.policy.fragments, now, &mut events);
         Sweep { events, released }
@@ -210,7 +215,9 @@ impl Engine {
         schedule::engage(policy, &mut self.lottery, flow, p, sender, now, events);
         let remote = if sender == Side::Local { p.dst } else { p.src };
         self.bans.guard(flow, remote, p.flow_key().protocol(), now, events);
-        dpi::inspect(policy, &mut self.lottery, flow, p, sender, now, events);
+        if let Some(finding) = dpi::inspect(policy, &mut self.lottery, flow, p, sender, now, events) {
+            self.bursts.observe(policy, &mut self.lottery, flow, &finding, p, remote, now, events);
+        }
         shaping::observe(policy, &mut self.lottery, flow, p, sender, now, events);
         if let Some(rule) = flow.ban_due.take().and_then(|id| policy.rule(&id))
             && let Some(spec) = &rule.ban

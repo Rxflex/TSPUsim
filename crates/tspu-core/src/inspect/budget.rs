@@ -47,8 +47,8 @@ impl InspectionBudget {
     /// Spends one packet of the window on `finding`; returns the reason if
     /// this packet ends inspection.
     pub fn spend(&mut self, finding: &Finding, settings: &InspectionSettings) -> Option<StopReason> {
-        if let Finding::Unknown { len } = finding
-            && *len > settings.unknown_abort_bytes
+        if let Some(len) = finding.opaque_len()
+            && len > settings.unknown_abort_bytes
         {
             self.stop(StopReason::UnknownPayload);
             return self.stopped;

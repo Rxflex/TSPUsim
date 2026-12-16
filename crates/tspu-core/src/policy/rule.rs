@@ -1,7 +1,6 @@
 use super::ban::BanSpec;
-use super::domain::DomainSet;
+use super::trigger::Trigger;
 use crate::clock::{LocalTime, Weekday, Window};
-use ipnet::IpNet;
 use serde::Deserialize;
 
 /// One behaviour of the device: what triggers it and what it does then.
@@ -115,87 +114,6 @@ pub enum Condition {
     RoleConfused,
     /// Regardless of the handshake.
     Always,
-}
-
-/// What starts a behaviour.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
-pub enum Trigger {
-    /// Server name in a TLS ClientHello.
-    Sni {
-        /// Domains that trigger.
-        #[serde(flatten)]
-        domains: DomainSet,
-    },
-    /// `Host` header of a plain HTTP request.
-    HttpHost {
-        /// Domains that trigger.
-        #[serde(flatten)]
-        domains: DomainSet,
-    },
-    /// Any ClientHello over TCP or QUIC, whatever its SNI, including the
-    /// start of one that spans segments (the 2026 "Hello cut").
-    ClientHello,
-    /// JA3 or JA4 fingerprint of a ClientHello over TCP or QUIC. A pattern
-    /// ending in `*` matches by prefix, e.g. `t13d1516h2_8daaf6152771_*`.
-    TlsFingerprint {
-        /// JA3 hashes (MD5, lowercase hex).
-        #[serde(default)]
-        ja3: Vec<String>,
-        /// JA4 strings.
-        #[serde(default)]
-        ja4: Vec<String>,
-    },
-    /// Server name in the ClientHello of a decrypted QUIC v1 Initial
-    /// (Heitmann et al., FOCI 2026).
-    QuicSni {
-        /// Domains that trigger.
-        #[serde(flatten)]
-        domains: DomainSet,
-    },
-    /// The plaintext QUIC version 1 fingerprint (IMC 2022, §5.2).
-    QuicV1 {
-        /// Destination UDP port.
-        #[serde(default = "default_quic_port")]
-        port: u16,
-        /// Minimum UDP payload size.
-        #[serde(default = "default_quic_min_len")]
-        min_len: usize,
-    },
-    /// The flow's rate in one direction stayed at or above `rate_bytes` for
-    /// `window_secs` whole seconds in a row (upload shaping, `BedolagaBD` B15).
-    SustainedRate {
-        /// Direction measured.
-        #[serde(default)]
-        direction: Direction,
-        /// Bytes per second (whole IP packets) that count as sustained.
-        rate_bytes: u64,
-        /// Seconds in a row the rate must hold.
-        window_secs: u64,
-    },
-    /// Remote address outside every one of these prefixes, checked at flow
-    /// start. Models whitelist mode ("белые списки"): only listed networks
-    /// stay reachable.
-    Outside {
-        /// Prefixes that stay reachable.
-        subnets: Vec<IpNet>,
-    },
-    /// Remote address inside one of these prefixes, checked at flow start.
-    Destination {
-        /// Prefixes of the remote side.
-        subnets: Vec<IpNet>,
-        /// Only these remote ports; empty means all.
-        #[serde(default)]
-        ports: Vec<u16>,
-    },
-}
-
-fn default_quic_port() -> u16 {
-    443
-}
-
-fn default_quic_min_len() -> usize {
-    1001
 }
 
 /// What the device does to a flow once a rule fires.

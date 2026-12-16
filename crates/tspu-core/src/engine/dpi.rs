@@ -6,7 +6,7 @@ use super::matcher::{self, Hit};
 use super::narrate;
 use crate::conntrack::ConnState;
 use crate::enforce;
-use crate::inspect::{self, Finding, StopReason};
+use crate::inspect::{self, Finding, Protocol, StopReason};
 use crate::network::Side;
 use crate::packet::{Packet, Transport};
 use crate::policy::{DecideOn, Policy, Rule};
@@ -22,7 +22,7 @@ pub(super) fn inspect(
     sender: Side,
     now: Duration,
     events: &mut Vec<Event>,
-) {
+) -> Option<Finding> {
     let s = &policy.inspection;
     let eligible = flow.budget.active()
         && !p.payload.is_empty()
@@ -30,9 +30,9 @@ pub(super) fn inspect(
         && (sender == Side::Local || s.inspect_remote)
         && (!s.local_initiator_only || flow.conn.initiator() == Side::Local);
     if !eligible {
-        return;
+        return None;
     }
-    let finding = classify(flow, p, s.reassembly_bytes);
+    let finding = classify(flow, p, sender, s.reassembly_bytes);
     if let Some(text) = narrate::finding(&finding)
         && flow.last_note.as_ref() != Some(&text)
     {
@@ -50,7 +50,7 @@ pub(super) fn inspect(
     if let Some(hit) = hit {
         flow.budget.stop(StopReason::Triggered);
         install(policy, flow, &hit, now, events);
-        return;
+        return Some(finding);
     }
     if s.decide_on == DecideOn::FirstHello && finding.is_client_hello() {
         flow.budget.stop(StopReason::Decided);
@@ -60,30 +60,39 @@ pub(super) fn inspect(
             EventKind::InspectionStopped,
             narrate::stop(StopReason::Decided, s),
         ));
-        return;
+        return Some(finding);
     }
     if let Some(reason) = flow.budget.spend(&finding, s) {
         events.push(Event::new(now, &flow.label, EventKind::InspectionStopped, narrate::stop(reason, s)));
     }
+    Some(finding)
 }
 
 /// Classifies the payload, joined with earlier segments (or earlier QUIC
 /// Initials) while a ClientHello is incomplete and the profile reassembles
 /// hellos of that size.
-fn classify(flow: &mut Flow, p: &Packet<'_>, limit: usize) -> Finding {
-    if matches!(p.transport, Transport::Udp { .. }) {
+fn classify(flow: &mut Flow, p: &Packet<'_>, sender: Side, limit: usize) -> Finding {
+    let first = sender == Side::Local && flow.stats.local_bytes == 0;
+    let finding = if matches!(p.transport, Transport::Udp { .. }) {
         let finding = inspect::classify_datagram(p.payload, &mut flow.crypto);
         if !matches!(finding, Finding::QuicPartial { need, .. } if need <= limit) {
             flow.crypto.clear();
         }
-        return finding;
+        finding
+    } else {
+        flow.reassembly.extend_from_slice(p.payload);
+        let finding = inspect::classify_stream(&flow.reassembly);
+        if !matches!(finding, Finding::TlsPartial { need, .. } if need <= limit) {
+            flow.reassembly.clear();
+        }
+        finding
+    };
+    match finding {
+        Finding::Unknown { len } if first && inspect::looks_random(p.payload) => {
+            Finding::Protocol { protocol: Protocol::FullyEncrypted, len }
+        }
+        other => other,
     }
-    flow.reassembly.extend_from_slice(p.payload);
-    let finding = inspect::classify_stream(&flow.reassembly);
-    if !matches!(finding, Finding::TlsPartial { need, .. } if need <= limit) {
-        flow.reassembly.clear();
-    }
-    finding
 }
 
 /// Attaches the rule's enforcer to the flow and reports the trigger.

@@ -6,11 +6,13 @@ mod domain;
 mod inherit;
 mod rule;
 mod settings;
+mod trigger;
 
 pub use ban::BanSpec;
 pub use domain::{DomainSet, MatchMode};
-pub use rule::{Action, Condition, Direction, Rule, RuleTransport, Trigger};
+pub use rule::{Action, Condition, Direction, Rule, RuleTransport};
 pub use settings::{ConntrackTimeouts, DecideOn, InspectionSettings};
+pub use trigger::Trigger;
 
 use crate::device::{DeviceSettings, LinkCommand};
 use crate::fragment::FragmentSettings;
@@ -218,7 +220,10 @@ impl Policy {
                 )));
             }
             match &mut rule.trigger {
-                Trigger::Sni { domains } | Trigger::HttpHost { domains } | Trigger::QuicSni { domains } => {
+                Trigger::Sni { domains }
+                | Trigger::HttpHost { domains }
+                | Trigger::QuicSni { domains }
+                | Trigger::SniOutside { domains } => {
                     *domains = domains.clone().normalized();
                     if domains.is_empty() {
                         return Err(PolicyError::Invalid(format!("rule `{}` has no domains", rule.id)));
@@ -234,6 +239,15 @@ impl Policy {
                         "rule `{}` needs a non-zero rate and window",
                         rule.id
                     )));
+                }
+                Trigger::HelloBurst { count, window_secs } if *count == 0 || *window_secs == 0 => {
+                    return Err(PolicyError::Invalid(format!(
+                        "rule `{}` needs a non-zero count and window",
+                        rule.id
+                    )));
+                }
+                Trigger::Protocol { protocols, .. } if protocols.is_empty() => {
+                    return Err(PolicyError::Invalid(format!("rule `{}` lists no protocols", rule.id)));
                 }
                 Trigger::Destination { subnets, .. } | Trigger::Outside { subnets } if subnets.is_empty() => {
                     return Err(PolicyError::Invalid(format!("rule `{}` has no subnets", rule.id)));
