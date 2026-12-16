@@ -15,6 +15,7 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 | `whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
 | `asymmetric-2022.toml` | a box that sees only upstream traffic (IMC 2022 §7.1.1) |
 | `faulty-link.toml` | a link that goes to bypass, is restored centrally, then degrades silently |
+| `upload-shaping-2026.toml` | uploads held above 300 Mbit/s for 10 minutes capped to 200 Mbit/s; downloads untouched |
 | `overload-2026.toml` | a node that fails open above its capacity, plus an exemption list (press reports, unconfirmed) |
 
 `tspusim profile <file>` validates a profile and prints it in plain language.
@@ -144,6 +145,7 @@ rules (`destination`, `outside`) and one DPI rule can apply to the same flow.
 | `tls-fingerprint` | `ja3`, `ja4` | a ClientHello over TCP or QUIC has a listed JA3 hash or JA4; a pattern ending in `*` matches by prefix |
 | `destination` | `subnets`, `ports` | a flow opens with the remote address in `subnets` (and port in `ports`, if set) |
 | `outside` | `subnets` | a flow opens with the remote address in none of `subnets` |
+| `sustained-rate` | `direction` (`both`), `rate_bytes`, `window_secs` | the flow's IP bytes in `direction` (`upload`, `download` or `both`) reach `rate_bytes` in each of `window_secs` whole seconds in a row |
 
 `match` is `suffix` (default: the domain and its subdomains), `exact` or
 `substring`.
@@ -167,6 +169,16 @@ that shuffles extensions (Chrome); JA4 sorts and stays stable. A prefix such
 as `t13d1516h2_8daaf6152771_*` targets a client family by its version, counts
 and ciphers.
 
+### Rates
+
+`sustained-rate` meters every flow in one-second slots of the packet clock.
+A slot below the rate, or a second with no packets, starts the count again.
+The rule fires on the first packet after the window fills, and only on flows
+that do not carry it already, so once its `hold_secs` runs out a flow still
+going fast is caught again after another window. `upload` means packets
+sent by the `local` side. The meter counts what reaches the box, before any
+enforcer drops it.
+
 ## Actions
 
 | `kind` | Keys | Effect |
@@ -174,7 +186,7 @@ and ciphers.
 | `rst-response` | `hold_secs` | remote TCP packets lose their payload and become RST/ACK; remote UDP drops; local packets pass |
 | `drop-after` | `packets`, `hold_secs` | that many more packets pass, then all drop |
 | `drop` | `hold_secs` | every packet drops, the trigger included |
-| `throttle` | `rate_bytes`, `burst_bytes` (3000), `hold_secs` | token-bucket policing over both directions; excess drops |
+| `throttle` | `rate_bytes`, `burst_bytes` (3000), `hold_secs`, `direction` (`both`) | token-bucket policing of `direction`; excess drops, the other direction passes |
 | `freeze-after` | `bytes` or `packets` | the remote side passes up to the budget, then drops for the rest of the flow |
 | `block-address` | `allow_icmp` (false) | local packets to the address drop; local replies to connections it opened become RST/ACK |
 

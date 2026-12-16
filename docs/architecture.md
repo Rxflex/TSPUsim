@@ -60,6 +60,11 @@ For every packet `Engine::process(bytes, time)`:
    `ports` must fit the flow; a rule with a `share` draws once per flow (or
    per address pair, if sticky). DPI triggers (`sni`, `http-host`,
    `quic-v1`, `quic-sni`, `tls-fingerprint`) check the finding, subject to the rule's `when` condition.
+
+   **Meter** (`engine/shaping`): independently of the DPI budget, every
+   packet adds its IP length to a per-second slot per direction; a
+   `sustained-rate` rule fires once its direction has stayed at the rate
+   for `window_secs` whole seconds.
 6. **Enforce** (`enforce`, `engine/apply`): each rule that fired leaves an
    enforcer on the flow. Every enforcer sees every packet; the harshest
    treatment wins (drop over RST/ACK over pass). Enforcers with a hold time

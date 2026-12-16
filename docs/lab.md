@@ -118,6 +118,35 @@ The JA4 of Python's hello depends on the OpenSSL version. If the second row
 passes on your machine, copy the JA4 from the `dpi saw` line into the
 profile.
 
+## Upload shaping
+
+`lab/bulk.py` measures bulk TCP speed second by second against two ports of
+the lab server: a sink on 9 for uploads and a source on 19 for downloads.
+The shipped profile waits ten minutes at 300 Mbit/s, so for a lab run lower
+the numbers in a copy:
+
+```bash
+sed 's/= 37500000/= 2000000/; s/= 600/= 5/; s/= 25000000/= 250000/; s/= 2500000/= 25000/' \
+  profiles/upload-shaping-2026.toml > /tmp/upload-lab.toml
+sudo lab/lab.sh run /tmp/upload-lab.toml
+```
+
+```bash
+sudo lab/lab.sh client python3 lab/bulk.py upload 198.51.100.7 15
+```
+
+```bash
+sudo lab/lab.sh client python3 lab/bulk.py download 198.51.100.7 10
+```
+
+| Transfer | Result |
+|---|---|
+| upload | about 120 MB/s for 5 s, then about 110 KB/s: the rule fired |
+| download | about 130 MB/s throughout |
+
+The upload settles below the 250 KB/s cap: the policer drops instead of
+queueing, and TCP backs off on every loss, as with the 2021 throttling.
+
 ## Link faults by hand
 
 While `lab.sh run` is going, `lab.sh ctl` sends link commands to the box:

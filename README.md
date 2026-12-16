@@ -54,7 +54,9 @@ without a Russian connection.
   the timeline and as a rule trigger.
 - **Chance and scope:** a rule can act on a share of connections, stick to an
   address pair for hours, or apply to one port and transport only.
-- **Editable profiles:** devices are TOML files; ten ship, from the 2021
+- **Upload shaping:** a rule can fire on a rate held for minutes and police
+  one direction only.
+- **Editable profiles:** devices are TOML files; eleven ship, from the 2021
   throttler to 2026 mobile whitelists and overloaded nodes.
 
 ## Quick start
@@ -114,6 +116,7 @@ Behaviour lives in profiles, not environment variables:
 | `profiles/whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
 | `profiles/asymmetric-2022.toml` | a box that sees only upstream traffic: over-blocks subscriber servers |
 | `profiles/faulty-link.toml` | a link that goes to bypass, comes back, then degrades silently |
+| `profiles/upload-shaping-2026.toml` | uploads held above 300 Mbit/s for 10 minutes capped to 200 Mbit/s |
 | `profiles/overload-2026.toml` | a node that fails open above its capacity (press reports, unconfirmed) |
 
 The format (triggers, actions, timeouts) is described in

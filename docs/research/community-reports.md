@@ -22,7 +22,7 @@ waves, hoster rate limits and CDN account bans. Sources:
 | Active certificate spoofing | Suspected Reality handshakes answered with the real certificate of the masquerade site | roadmap | `03-обход-тспу/детект-fingerprint.md` |
 | ClientHello cut on TCP/443 | About 30 % of connections for hours; other ports pass | `client-hello` with `share`, `ports`, `sticky_secs`; `hello-cut-2026.toml` | `08-хронология/2026-10.md` |
 | Port-specific UDP blocks | UDP/443 cut while UDP/8443 works on some operators; TCP and UDP policy flips week to week | `transport` and `ports` on any rule; `hello-cut-2026.toml` | `05-хостинги/тспу-регионы.md` |
-| Upload shaping | Sustained uploads capped (for example to 200 Mbit/s after 10 minutes) on some regions and operators | roadmap | `03-обход-тспу/хронология.md` |
+| Upload shaping | Sustained uploads capped (for example to 200 Mbit/s after 10 minutes) on some regions and operators; downloads untouched | `sustained-rate` trigger, `throttle` with `direction = "upload"`; `upload-shaping-2026.toml` | `03-обход-тспу/хронология.md` |
 
 ## Circumvention, and what it defeats
 

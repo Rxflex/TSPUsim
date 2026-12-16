@@ -26,6 +26,10 @@ project uses [Semantic Versioning](https://semver.org/).
 - JA3 and JA4 fingerprints of every ClientHello over TCP or QUIC, shown in
   the event stream and checked against Wireshark; the `tls-fingerprint`
   trigger matches them, exactly or by prefix.
+- Upload shaping: the `sustained-rate` trigger fires once a flow's rate in
+  one direction holds for a window of seconds, and `throttle` takes a
+  `direction`; new profile `upload-shaping-2026` (BedolagaBD B15) and
+  `lab/bulk.py` with sink and source ports on the lab server.
 - Rule scope and chance: `transport`, `ports`, `share` and `sticky_secs` on
   any rule, with a `spared` event when a draw leaves a flow alone; the
   `client-hello` trigger matches any ClientHello whatever its SNI.
