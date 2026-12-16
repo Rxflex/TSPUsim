@@ -1,101 +1,210 @@
-# A TSPU in front of a Russian datacenter, as measured from a VPS there on
-# 16 December 2026 (docs/research/measurements-2026-12.md). Only measured
-# behaviour is here. WireGuard and OpenVPN over UDP passed and handshake
-# bursts were not seen, so neither has a rule.
+# A TSPU in front of a Russian datacenter, as measured from a VPS there in
+# December 2026 (docs/field-study/). Only measured behaviour is here: each
+# comment names the page with the evidence. WireGuard, OpenVPN and random
+# payloads over UDP passed, DNS was not touched and no handshake burst was
+# seen, so none of them has a rule.
 #
-# Lab addresses: 198.51.100.0/25 stands for foreign hosting that freezes
-# (Vultr and OVH in the measurement), 198.51.100.66 for a banned hosting
-# address on which TCP connects and no data passes.
+# Lab addresses:
+#   198.51.100.0/25    flagged foreign hosting (Hetzner, Vultr, OVH):
+#                      freeze and the SNI-address check; .66 is a server
+#                      on which TCP connects and no data passes
+#   192.0.2.0/25       Google, where YouTube names are refused
+#   192.0.2.128/25     Telegram, blocked by address
+#   203.0.113.0/25     Cloudflare, where ECH is refused
 
 [profile]
 name = "datacenter-2026"
-description = "Measured December 2026: silent SNI, Host and QUIC SNI drops, first hello decides, random payloads cut in half the flows, freeze after 25 data packets"
+description = "Measured December 2026: SNI list on 443, Host on 80, QUIC SNI on any port, SNI-address check, random payloads flagged per server port, freeze after 25 data packets"
 access = "datacenter"
 
 [network]
 local = ["100.64.0.0/10"]
 
-# Segments of a ClientHello were joined even 20 s apart, while a hello
-# split into two TLS records passed. A decoy hello that died after the box
-# (TTL 3 of 7) let the real one through: the first hello decides.
+# Segments are joined in arrival order, whatever their sequence numbers;
+# IP fragments are not inspected; the first ClientHello or HTTP request
+# settles the flow (parsing.md). Flows opened from outside are inspected
+# too, for the rules that say so (hosting.md).
 [inspection]
 reassembly_bytes = 16384
 decide_on = "first-hello"
+local_initiator_only = false
 
-[references.measured]
-title = "TSPUsim measurements from a Russian datacenter, December 2026"
-url = "https://github.com/Rxflex/TSPUsim/blob/main/docs/research/measurements-2026-12.md"
-note = "single VPS, one afternoon; each number is from a handful of connections"
+# A connection idle for 600 s was still known, one idle for 900 s was not
+# (parsing.md); 750 s splits the difference.
+[conntrack]
+established = 750
 
+[references.field]
+title = "TSPUsim field study: a Russian datacenter, December 2026"
+url = "https://github.com/Rxflex/TSPUsim/tree/main/docs/field-study"
+note = "one VPS and one server of ours abroad; most numbers come from 2-8 tries"
+
+# blocking.md: names match by suffix on a label boundary, case and a
+# trailing dot ignored; the hello and the rest of the flow vanish.
 [[rule]]
 id = "sni-block"
-title = "SNI block, silent drop"
-reference = "measured"
+title = "SNI list, TCP/443"
+reference = "field"
+ports = [443]
+opened_by = "local"
 [rule.trigger]
 kind = "sni"
-domains = ["twitter.com", "x.com", "instagram.com", "rutracker.org", "hetzner.com"]
+domains = [
+  "twitter.com", "x.com", "t.co", "twimg.com", "instagram.com", "cdninstagram.com",
+  "facebook.com", "fbcdn.net", "whatsapp.com", "linkedin.com", "discord.com",
+  "t.me", "web.telegram.org", "viber.com", "rutracker.org", "soundcloud.com",
+  "medium.com", "meduza.io", "bbc.com", "dw.com", "torproject.org",
+  "play.google.com", "news.google.com", "yt3.ggpht.com", "hetzner.com",
+  "speedtest.net", "nordvpn.com", "protonvpn.com", "proton.me", "mullvad.net",
+  "expressvpn.com", "surfshark.com", "windscribe.com", "psiphon.ca",
+  "amnezia.org", "getoutline.org",
+]
 [rule.action]
 kind = "drop"
-hold_secs = 60
+hold_secs = 900
 
+# The apex passed, every subdomain was dropped.
 [[rule]]
-id = "host-block"
-title = "HTTP Host block, silent drop"
-reference = "measured"
+id = "googlevideo"
+title = "YouTube video hosts"
+reference = "field"
+ports = [443]
+opened_by = "local"
 [rule.trigger]
-kind = "http-host"
-domains = ["twitter.com", "x.com", "instagram.com", "rutracker.org", "hetzner.com"]
+kind = "sni"
+match = "substring"
+domains = [".googlevideo.com"]
 [rule.action]
 kind = "drop"
-hold_secs = 60
+hold_secs = 900
 
+# YouTube names were dropped towards Google and passed towards Cloudflare
+# and Hetzner.
 [[rule]]
-id = "quic-sni"
-title = "QUIC SNI block"
-reference = "measured"
+id = "youtube-google"
+title = "YouTube names on Google addresses"
+reference = "field"
+remote = ["192.0.2.0/25"]
+opened_by = "local"
 [rule.trigger]
-kind = "quic-sni"
-domains = ["twitter.com", "x.com", "instagram.com", "rutracker.org", "hetzner.com"]
+kind = "sni"
+domains = ["youtube.com"]
 [rule.action]
 kind = "drop"
-hold_secs = 60
+hold_secs = 900
 
-# A whole TLS handshake record that is not a ClientHello was dropped every
-# time on port 80, at two providers, and never on 443 or a high port.
+# Any ClientHello on port 80, example.com included, and a whole handshake
+# record that is not a hello.
+[[rule]]
+id = "tls-on-80"
+title = "TLS on port 80"
+reference = "field"
+ports = [80]
+opened_by = "local"
+[rule.trigger]
+kind = "client-hello"
+[rule.action]
+kind = "drop"
+hold_secs = 900
+
 [[rule]]
 id = "bad-handshake"
 title = "Broken TLS handshake on port 80"
-reference = "measured"
+reference = "field"
 ports = [80]
+opened_by = "local"
 [rule.trigger]
 kind = "protocol"
 protocols = ["bad-handshake"]
 [rule.action]
 kind = "drop"
-hold_secs = 60
+hold_secs = 900
 
-# 27 of 48 random first payloads from 100 to 1200 bytes were dropped,
-# with no pattern by size; zeros, text and base64 always passed.
+# Port 80 only; spacing, case, a port suffix and a trailing dot are
+# normalised.
+[[rule]]
+id = "host-block"
+title = "HTTP Host list, TCP/80"
+reference = "field"
+ports = [80]
+opened_by = "local"
+[rule.trigger]
+kind = "http-host"
+domains = ["twitter.com", "x.com", "instagram.com", "rutracker.org", "hetzner.com"]
+[rule.action]
+kind = "drop"
+hold_secs = 900
+
+# QUIC v1 on any UDP port; v2 and draft-29 are not read.
+[[rule]]
+id = "quic-sni"
+title = "QUIC SNI list, any UDP port"
+reference = "field"
+opened_by = "local"
+[rule.trigger]
+kind = "quic-sni"
+domains = ["twitter.com", "x.com", "instagram.com", "rutracker.org", "hetzner.com", "facebook.com"]
+[rule.action]
+kind = "drop"
+hold_secs = 900
+
+# hosting.md: popular names that Reality servers borrow, refused on
+# flagged hosting on any port; the same names passed to CDNs and to
+# Russian hosting.
+[[rule]]
+id = "sni-address"
+title = "Borrowed SNI on foreign hosting"
+reference = "field"
+remote = ["198.51.100.0/25"]
+opened_by = "local"
+[rule.trigger]
+kind = "sni"
+domains = [
+  "google.com", "vk.com", "ya.ru", "yandex.ru", "mail.ru", "ok.ru", "ozon.ru",
+  "dzen.ru", "gosuslugi.ru", "wildberries.ru", "apple.com", "icloud.com",
+  "microsoft.com", "github.com", "amazon.com", "yahoo.com", "amd.com",
+  "addons.mozilla.org", "cdn.jsdelivr.net",
+]
+[rule.action]
+kind = "drop"
+hold_secs = 900
+
+[[rule]]
+id = "ech"
+title = "ECH to Cloudflare"
+reference = "field"
+remote = ["203.0.113.0/25"]
+[rule.trigger]
+kind = "ech"
+domains = ["cloudflare-ech.com"]
+match = "exact"
+[rule.action]
+kind = "drop"
+hold_secs = 900
+
+# classifier.md: the first two flows to a server port pass, the next one
+# within a few seconds is dropped and the port stays flagged for 30-60 s.
+# Payloads up to 80 bytes were never counted, 100 bytes were. Both ways.
 [[rule]]
 id = "fully-encrypted"
-title = "Random-looking first payload, half the flows"
-reference = "measured"
-share = 0.5
+title = "Random-looking first payload, per server port"
+reference = "field"
 [rule.trigger]
 kind = "protocol"
 protocols = ["fully-encrypted"]
 min_len = 100
+repeat = { after = 2, window_secs = 10, hold_secs = 45 }
 [rule.action]
 kind = "drop"
-hold_secs = 60
+hold_secs = 900
 
-# Downloads, uploads and UDP echoes to two hosting providers all stopped
-# after 24 or 25 packets with data, counted over both directions and
-# whatever their size; then the flow went silent, with no RST.
+# hosting.md: about 25 packets with data, both directions together, any
+# size, TCP and UDP; flows opened from outside are not frozen.
 [[rule]]
 id = "freeze-25"
 title = "Freeze after 25 data packets to foreign hosting"
-reference = "measured"
+reference = "field"
+opened_by = "local"
 [rule.trigger]
 kind = "destination"
 subnets = ["198.51.100.0/25"]
@@ -107,10 +216,22 @@ direction = "both"
 [[rule]]
 id = "data-ban"
 title = "Banned address: handshake passes, data does not"
-reference = "measured"
+reference = "field"
 [rule.trigger]
 kind = "destination"
 subnets = ["198.51.100.66/32"]
 [rule.action]
 kind = "drop-payload"
-hold_secs = 60
+hold_secs = 900
+
+# addresses.md: no answer to SYN on any port tried; ping answered.
+[[rule]]
+id = "telegram"
+title = "Telegram addresses"
+reference = "field"
+[rule.trigger]
+kind = "destination"
+subnets = ["192.0.2.128/25"]
+[rule.action]
+kind = "block-address"
+allow_icmp = true
