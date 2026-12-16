@@ -1,0 +1,51 @@
+# One link through its bypass switch, after operator accounts: a fault
+# takes the link down for about 3 s, then traffic flows unfiltered until
+# the central operator restores filtering, with another flap. The last step
+# is the Yaroslavl incident of November 2023: back in filtering, the box
+# silently lost about 90% of traffic for hours.
+# Times count from the start of the run (inline) or of the capture (analyze).
+# In the lab, `lab.sh ctl link-down | restore | degrade 0.9` does the same by hand.
+
+[profile]
+name = "faulty-link"
+description = "SNI-I on a link that goes to bypass, comes back, then degrades silently"
+
+[network]
+local = ["100.64.0.0/10"]
+
+[device]
+flap_secs = 3
+
+[[device.schedule]]
+at_secs = 30
+command = "link-down"
+
+[[device.schedule]]
+at_secs = 90
+command = "restore"
+
+[[device.schedule]]
+at_secs = 150
+command = "degrade"
+loss = 0.9
+
+[references.vasiliev]
+title = "Pavel Vasiliev: one year with TSPU"
+url = "https://pavel.su/telecom/tspu-1-year/"
+note = "about 3 s flap on switchover; only the central operator returns a link to filtering"
+
+[references.yarnet]
+title = "Habr news, 17 Nov 2023: the Yarnet incident"
+url = "https://habr.com/ru/news/774734/"
+note = "after a power loss and a central restore the box dropped about 90% of traffic"
+
+[[rule]]
+id = "sni-i"
+title = "SNI-I: responses rewritten to RST/ACK"
+reference = "vasiliev"
+[rule.trigger]
+kind = "sni"
+domains = ["twitter.com"]
+[rule.action]
+kind = "rst-response"
+hold_secs = 75

@@ -1,0 +1,44 @@
+# A box on an asymmetric path that sees only upstream traffic, as IMC 2022
+# found on Rostelecom and OBIT (§7.1.1, §7.2). It takes the first packet it
+# sees as the start of a flow: for a connection opened from outside, that
+# is the subscriber's SYN/ACK, so the subscriber looks like the client.
+# Responses never pass this box, so it cannot rewrite them (SNI-I fails),
+# while drop-style rules on upstream packets still work.
+
+[profile]
+name = "asymmetric-2022"
+description = "an upstream-only box: over-blocks subscriber servers, cannot rewrite responses"
+
+[network]
+local = ["100.64.0.0/10"]
+
+[device]
+sees = "upstream"
+
+[references.imc2022]
+title = "Xue et al., TSPU: Russia's Decentralized Censorship System (IMC 2022)"
+url = "https://dl.acm.org/doi/10.1145/3517745.3561461"
+note = "§7.1.1 asymmetric routing, §7.2 echo servers"
+
+[[rule]]
+id = "sni-ii"
+title = "SNI-II: drop after a few more packets"
+reference = "imc2022"
+[rule.trigger]
+kind = "sni"
+domains = ["play.google.com"]
+[rule.action]
+kind = "drop-after"
+packets = 6
+hold_secs = 420
+
+[[rule]]
+id = "sni-i"
+title = "SNI-I: responses rewritten to RST/ACK (never seen here)"
+reference = "imc2022"
+[rule.trigger]
+kind = "sni"
+domains = ["twitter.com"]
+[rule.action]
+kind = "rst-response"
+hold_secs = 75

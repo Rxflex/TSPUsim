@@ -3,7 +3,7 @@
 #
 #   tspu-client (100.64.0.2)  --  tspu-box (NFQUEUE -> tspusim)  --  tspu-net (198.51.100.7, .66; 203.0.113.66)
 #
-# Usage: sudo lab/lab.sh up | run [profile] | client <cmd...> | capture FILE | down
+# Usage: sudo lab/lab.sh up | run [profile] | client <cmd...> | net <cmd...> | ctl <command> | capture FILE | down
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -63,8 +63,11 @@ servers() {
 run() {
   local profile="${1:-$ROOT/profiles/tspu-2022.toml}"
   local bin="$ROOT/target/release/tspusim"
-  [ -x "$bin" ] || (cd "$ROOT" && cargo build --release -q)
-  exec ip netns exec tspu-box "$bin" inline --queue "$QUEUE" --profile "$profile"
+  # Rebuild when cargo is at hand, so the lab never runs a stale binary.
+  if command -v cargo >/dev/null; then (cd "$ROOT" && cargo build --release -q); fi
+  [ -x "$bin" ] || { echo "build first: cargo build --release" >&2; exit 1; }
+  exec ip netns exec tspu-box "$bin" inline --queue "$QUEUE" --profile "$profile" \
+    --control "$STATE/control.sock"
 }
 
 capture() { # raw traffic between client and box, for `tspusim analyze`
@@ -84,7 +87,13 @@ case "${1:-}" in
   # Proxy variables from the host would send lab traffic around the box.
   client) shift; exec ip netns exec tspu-client env -u http_proxy -u https_proxy -u HTTP_PROXY \
     -u HTTPS_PROXY -u ALL_PROXY -u all_proxy "$@" ;;
+  # Run a command on the internet side, e.g. a client of a subscriber's server.
+  net) shift; exec ip netns exec tspu-net env -u http_proxy -u https_proxy -u HTTP_PROXY \
+    -u HTTPS_PROXY -u ALL_PROXY -u all_proxy "$@" ;;
   capture) shift; capture "$1" ;;
+  # Link commands for the running box: link-down | restore | degrade LOSS
+  ctl) shift; python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM).sendto(" ".join(sys.argv[2:]).encode(), sys.argv[1])' \
+    "$STATE/control.sock" "$@" ;;
   down) down ;;
   *) sed -n '2,7p' "$0"; exit 1 ;;
 esac
