@@ -105,10 +105,8 @@ impl ClientHello {
 }
 
 fn u16s(bytes: &[u8]) -> Option<Vec<u16>> {
-    bytes
-        .len()
-        .is_multiple_of(2)
-        .then(|| bytes.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect())
+    let (pairs, rest) = bytes.as_chunks::<2>();
+    rest.is_empty().then(|| pairs.iter().map(|p| u16::from_be_bytes(*p)).collect())
 }
 
 fn server_name(data: &[u8]) -> Option<String> {
