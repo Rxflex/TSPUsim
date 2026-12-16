@@ -1,12 +1,15 @@
 //! Payload classification: what the DPI recognises in a packet.
 
 mod budget;
+mod fingerprint;
 mod http;
 mod quic;
 mod tls;
 
 pub use budget::{InspectionBudget, StopReason};
+pub use fingerprint::Fingerprint;
 pub use quic::CryptoStream;
+pub use tls::ClientHello;
 
 use serde::Serialize;
 
@@ -18,6 +21,8 @@ pub enum Finding {
     TlsClientHello {
         /// Server name from the SNI extension, if present.
         sni: Option<String>,
+        /// JA3 and JA4 of the hello.
+        fingerprint: Fingerprint,
     },
     /// The start of a TLS handshake record that continues past this
     /// segment. Without reassembly the DPI cannot read its SNI.
@@ -50,6 +55,8 @@ pub enum Finding {
         len: usize,
         /// Server name from the SNI extension, if present.
         sni: Option<String>,
+        /// JA3 and JA4 of the hello.
+        fingerprint: Fingerprint,
     },
     /// A decrypted QUIC v1 client Initial whose ClientHello continues in
     /// later Initial packets.
@@ -79,6 +86,16 @@ impl Finding {
         match self {
             Self::QuicV1 { len } | Self::QuicInitial { len, .. } | Self::QuicPartial { len, .. } => {
                 Some(*len)
+            }
+            _ => None,
+        }
+    }
+
+    /// Fingerprints of a complete ClientHello, over TCP or QUIC.
+    pub fn fingerprint(&self) -> Option<&Fingerprint> {
+        match self {
+            Self::TlsClientHello { fingerprint, .. } | Self::QuicInitial { fingerprint, .. } => {
+                Some(fingerprint)
             }
             _ => None,
         }

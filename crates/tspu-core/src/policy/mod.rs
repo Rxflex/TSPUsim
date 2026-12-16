@@ -177,6 +177,9 @@ impl Policy {
                         return Err(PolicyError::Invalid(format!("rule `{}` has no domains", rule.id)));
                     }
                 }
+                Trigger::TlsFingerprint { ja3, ja4 } if ja3.is_empty() && ja4.is_empty() => {
+                    return Err(PolicyError::Invalid(format!("rule `{}` lists no fingerprints", rule.id)));
+                }
                 Trigger::Destination { subnets, .. } | Trigger::Outside { subnets } if subnets.is_empty() => {
                     return Err(PolicyError::Invalid(format!("rule `{}` has no subnets", rule.id)));
                 }

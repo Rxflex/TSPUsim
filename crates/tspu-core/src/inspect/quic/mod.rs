@@ -11,7 +11,8 @@ mod initial;
 
 pub use frames::CryptoStream;
 
-use super::{Finding, tls};
+use super::tls::ClientHello;
+use super::{Finding, Fingerprint};
 
 const LONG_HEADER: u8 = 0x80;
 const VERSION_1: [u8; 4] = [0x00, 0x00, 0x00, 0x01];
@@ -42,8 +43,8 @@ pub(super) fn classify(payload: &[u8], stream: &mut CryptoStream) -> Option<Find
             Finding::QuicPartial { len, have: data.len(), need }
         });
     }
-    Some(match tls::client_hello_sni(&data[..need]) {
-        Ok(sni) => Finding::QuicInitial { len, sni },
+    Some(match ClientHello::parse(&data[..need]) {
+        Ok(hello) => Finding::QuicInitial { len, fingerprint: Fingerprint::of(&hello, true), sni: hello.sni },
         Err(_) => Finding::QuicV1 { len },
     })
 }

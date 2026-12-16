@@ -52,6 +52,16 @@ pub enum Trigger {
         #[serde(flatten)]
         domains: DomainSet,
     },
+    /// JA3 or JA4 fingerprint of a ClientHello over TCP or QUIC. A pattern
+    /// ending in `*` matches by prefix, e.g. `t13d1516h2_8daaf6152771_*`.
+    TlsFingerprint {
+        /// JA3 hashes (MD5, lowercase hex).
+        #[serde(default)]
+        ja3: Vec<String>,
+        /// JA4 strings.
+        #[serde(default)]
+        ja4: Vec<String>,
+    },
     /// Server name in the ClientHello of a decrypted QUIC v1 Initial
     /// (Heitmann et al., FOCI 2026).
     QuicSni {

@@ -73,6 +73,9 @@ fn device(p: &Policy) {
 fn trigger(t: &Trigger, when: Condition) -> String {
     let base = match t {
         Trigger::Sni { .. } => "a TLS ClientHello carries a listed SNI".to_owned(),
+        Trigger::TlsFingerprint { ja3, ja4 } => {
+            format!("a ClientHello has one of {} JA3 / {} JA4 fingerprint(s)", ja3.len(), ja4.len())
+        }
         Trigger::QuicSni { .. } => "a decrypted QUIC v1 Initial carries a listed SNI".to_owned(),
         Trigger::HttpHost { .. } => "an HTTP request carries a listed Host".to_owned(),
         Trigger::QuicV1 { port, min_len } => {

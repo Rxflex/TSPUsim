@@ -6,8 +6,12 @@ use crate::policy::{Action, InspectionSettings};
 
 pub(super) fn finding(f: &Finding) -> Option<String> {
     Some(match f {
-        Finding::TlsClientHello { sni: Some(h) } => format!("TLS ClientHello, SNI `{h}`"),
-        Finding::TlsClientHello { sni: None } => "TLS ClientHello without SNI".into(),
+        Finding::TlsClientHello { sni: Some(h), fingerprint } => {
+            format!("TLS ClientHello, SNI `{h}`, JA4 {}, JA3 {}", fingerprint.ja4, fingerprint.ja3)
+        }
+        Finding::TlsClientHello { sni: None, fingerprint } => {
+            format!("TLS ClientHello without SNI, JA4 {}, JA3 {}", fingerprint.ja4, fingerprint.ja3)
+        }
         Finding::TlsPartial { have, need } => {
             format!("start of a TLS handshake record: {have} of {need} bytes in hand, SNI not readable yet")
         }
@@ -15,11 +19,17 @@ pub(super) fn finding(f: &Finding) -> Option<String> {
         Finding::HttpRequest { host: Some(h) } => format!("HTTP request, Host `{h}`"),
         Finding::HttpRequest { host: None } => "HTTP request without Host".into(),
         Finding::QuicV1 { len } => format!("QUIC v1 long header, {len} bytes, not a readable Initial"),
-        Finding::QuicInitial { len, sni: Some(h) } => {
-            format!("QUIC v1 Initial of {len} bytes, decrypted: SNI `{h}`")
+        Finding::QuicInitial { len, sni: Some(h), fingerprint } => {
+            format!(
+                "QUIC v1 Initial of {len} bytes, decrypted: SNI `{h}`, JA4 {}, JA3 {}",
+                fingerprint.ja4, fingerprint.ja3
+            )
         }
-        Finding::QuicInitial { len, sni: None } => {
-            format!("QUIC v1 Initial of {len} bytes, decrypted: no SNI")
+        Finding::QuicInitial { len, sni: None, fingerprint } => {
+            format!(
+                "QUIC v1 Initial of {len} bytes, decrypted: no SNI, JA4 {}, JA3 {}",
+                fingerprint.ja4, fingerprint.ja3
+            )
         }
         Finding::QuicPartial { have, need, .. } => {
             format!(
@@ -32,7 +42,7 @@ pub(super) fn finding(f: &Finding) -> Option<String> {
 
 pub(super) fn observed_label(f: &Finding) -> Option<String> {
     match f {
-        Finding::TlsClientHello { sni: Some(h) } => Some(format!("TLS SNI {h}")),
+        Finding::TlsClientHello { sni: Some(h), .. } => Some(format!("TLS SNI {h}")),
         Finding::HttpRequest { host: Some(h) } => Some(format!("HTTP Host {h}")),
         Finding::QuicInitial { sni: Some(h), .. } => Some(format!("QUIC SNI {h}")),
         Finding::QuicV1 { .. } | Finding::QuicInitial { .. } | Finding::QuicPartial { .. } => {

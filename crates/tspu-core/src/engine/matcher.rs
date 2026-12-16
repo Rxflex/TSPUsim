@@ -17,7 +17,7 @@ pub(super) fn dpi_rule<'p>(
 ) -> Option<Hit<'p>> {
     policy.rules.iter().filter(|r| condition_holds(r.when, role_confused)).find_map(|rule| {
         let matched = match (&rule.trigger, finding) {
-            (Trigger::Sni { domains }, Finding::TlsClientHello { sni: Some(host) }) => {
+            (Trigger::Sni { domains }, Finding::TlsClientHello { sni: Some(host), .. }) => {
                 domains.find(host).map(|p| format!("SNI `{host}` matches `{p}`"))
             }
             (Trigger::HttpHost { domains }, Finding::HttpRequest { host: Some(host) }) => {
@@ -25,6 +25,16 @@ pub(super) fn dpi_rule<'p>(
             }
             (Trigger::QuicSni { domains }, Finding::QuicInitial { sni: Some(host), .. }) => {
                 domains.find(host).map(|p| format!("QUIC Initial SNI `{host}` matches `{p}`"))
+            }
+            (Trigger::TlsFingerprint { ja3, ja4 }, f) => {
+                let fp = f.fingerprint()?;
+                if let Some(p) = ja4.iter().find(|p| fingerprint_matches(p, &fp.ja4)) {
+                    Some(format!("JA4 `{}` matches `{p}`", fp.ja4))
+                } else {
+                    ja3.iter()
+                        .find(|p| fingerprint_matches(p, &fp.ja3))
+                        .map(|p| format!("JA3 `{}` matches `{p}`", fp.ja3))
+                }
             }
             (Trigger::QuicV1 { port, min_len }, f) => {
                 let len = f.quic_len()?;
@@ -53,6 +63,11 @@ pub(super) fn flow_start_rule(policy: &Policy, remote: Endpoint, protocol: Proto
         }?;
         Some(Hit { rule, matched })
     })
+}
+
+/// Exact match, or a prefix match when the pattern ends with `*`.
+fn fingerprint_matches(pattern: &str, value: &str) -> bool {
+    pattern.strip_suffix('*').map_or(pattern == value, |prefix| value.starts_with(prefix))
 }
 
 fn condition_holds(when: Condition, role_confused: bool) -> bool {
