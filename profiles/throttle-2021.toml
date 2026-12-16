@@ -1,0 +1,37 @@
+# The March 2021 Twitter throttling.
+# Source: Xue et al., "Throttling Twitter: An Emerging Censorship Technique
+# in Russia", IMC 2021. Loose substring matching reproduces the early bug
+# where `t.co` also hit `microsoft.com` and `reddit.com`.
+
+[profile]
+name = "throttle-2021"
+description = "SNI-triggered policing to about 130 kbit/s with loose matching"
+
+[network]
+local = ["100.64.0.0/10"]
+
+[inspection]
+window = 8
+unknown_abort_bytes = 100
+# The 2021 throttler also reacted to a ClientHello sent by the server (§6.2).
+inspect_remote = true
+local_initiator_only = false
+
+[references.imc2021]
+title = "Xue et al., Throttling Twitter: An Emerging Censorship Technique in Russia (IMC 2021)"
+url = "https://censorbib.nymity.ch/pdf/Xue2021a.pdf"
+note = "§6.1 policing rate, §6.2 inspection limits, §6.3 string matching"
+
+[[rule]]
+id = "twitter-throttle"
+title = "SNI-triggered throttling"
+reference = "imc2021"
+[rule.trigger]
+kind = "sni"
+match = "substring"
+domains = ["twitter.com", "twimg.com", "t.co"]
+[rule.action]
+kind = "throttle"
+rate_bytes = 16250
+burst_bytes = 16250
+hold_secs = 600

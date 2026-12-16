@@ -1,0 +1,175 @@
+//! Device profiles: the network layout, inspection limits, timeouts and the
+//! behaviours (rules) a modelled TSPU applies.
+
+mod domain;
+mod rule;
+mod settings;
+
+pub use domain::{DomainSet, MatchMode};
+pub use rule::{Action, Condition, Rule, Trigger};
+pub use settings::{ConntrackTimeouts, InspectionSettings};
+
+use crate::network::NetworkMap;
+use ipnet::IpNet;
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashSet};
+use std::path::Path;
+use thiserror::Error;
+
+/// A profile that cannot be used.
+#[derive(Debug, Error)]
+pub enum PolicyError {
+    /// The file could not be read.
+    #[error("cannot read profile {path}: {source}")]
+    Io {
+        /// Path of the profile.
+        path: String,
+        /// Underlying error.
+        source: std::io::Error,
+    },
+    /// The TOML is malformed or has unknown fields.
+    #[error("invalid profile: {0}")]
+    Syntax(#[from] toml::de::Error),
+    /// The profile parses but breaks a rule of its own format.
+    #[error("invalid profile: {0}")]
+    Invalid(String),
+}
+
+/// A published source a rule reproduces.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reference {
+    /// Title of the paper, report or thread.
+    pub title: String,
+    /// Where to read it.
+    pub url: String,
+    /// The section or detail the rule relies on.
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+/// Name and description of a profile.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProfileInfo {
+    /// Short name.
+    pub name: String,
+    /// What the profile models.
+    #[serde(default)]
+    pub description: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProfileFile {
+    profile: ProfileInfo,
+    network: NetworkFile,
+    #[serde(default)]
+    inspection: InspectionSettings,
+    #[serde(default)]
+    conntrack: ConntrackTimeouts,
+    #[serde(default, rename = "rule")]
+    rules: Vec<Rule>,
+    #[serde(default)]
+    references: BTreeMap<String, Reference>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NetworkFile {
+    local: Vec<IpNet>,
+}
+
+/// A validated profile, ready for the engine.
+#[derive(Debug, Clone)]
+pub struct Policy {
+    /// Name and description.
+    pub info: ProfileInfo,
+    /// Which addresses are subscribers.
+    pub network: NetworkMap,
+    /// DPI limits.
+    pub inspection: InspectionSettings,
+    /// Connection tracker timeouts.
+    pub conntrack: ConntrackTimeouts,
+    /// Behaviours, in evaluation order.
+    pub rules: Vec<Rule>,
+    /// Sources cited by rules.
+    pub references: BTreeMap<String, Reference>,
+}
+
+impl Policy {
+    /// Reads and validates a TOML profile from disk.
+    ///
+    /// # Errors
+    /// Returns [`PolicyError`] if the file cannot be read or is invalid.
+    pub fn load(path: &Path) -> Result<Self, PolicyError> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|source| PolicyError::Io { path: path.display().to_string(), source })?;
+        Self::from_toml(&text)
+    }
+
+    /// Parses and validates a TOML profile.
+    ///
+    /// # Errors
+    /// Returns [`PolicyError`] if the TOML is malformed or inconsistent.
+    pub fn from_toml(text: &str) -> Result<Self, PolicyError> {
+        let file: ProfileFile = toml::from_str(text)?;
+        let mut policy = Self {
+            info: file.profile,
+            network: NetworkMap::new(file.network.local),
+            inspection: file.inspection,
+            conntrack: file.conntrack,
+            rules: file.rules,
+            references: file.references,
+        };
+        policy.validate()?;
+        Ok(policy)
+    }
+
+    /// Finds a rule by id.
+    pub fn rule(&self, id: &str) -> Option<&Rule> {
+        self.rules.iter().find(|r| r.id == id)
+    }
+
+    fn validate(&mut self) -> Result<(), PolicyError> {
+        let mut seen = HashSet::new();
+        for rule in &mut self.rules {
+            if !seen.insert(rule.id.clone()) {
+                return Err(PolicyError::Invalid(format!("duplicate rule id `{}`", rule.id)));
+            }
+            if let Some(key) = &rule.reference
+                && !self.references.contains_key(key)
+            {
+                return Err(PolicyError::Invalid(format!(
+                    "rule `{}` cites unknown reference `{key}`",
+                    rule.id
+                )));
+            }
+            match &mut rule.trigger {
+                Trigger::Sni { domains } | Trigger::HttpHost { domains } => {
+                    *domains = domains.clone().normalized();
+                    if domains.is_empty() {
+                        return Err(PolicyError::Invalid(format!("rule `{}` has no domains", rule.id)));
+                    }
+                }
+                Trigger::Destination { subnets, .. } | Trigger::Outside { subnets } if subnets.is_empty() => {
+                    return Err(PolicyError::Invalid(format!("rule `{}` has no subnets", rule.id)));
+                }
+                _ => {}
+            }
+            match rule.action {
+                Action::Throttle { rate_bytes: 0, .. } => {
+                    return Err(PolicyError::Invalid(format!("rule `{}` throttles to zero", rule.id)));
+                }
+                Action::FreezeAfter { bytes, packets } if bytes.is_some() == packets.is_some() => {
+                    return Err(PolicyError::Invalid(format!(
+                        "rule `{}` must set exactly one of `bytes` and `packets`",
+                        rule.id
+                    )));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+}

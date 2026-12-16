@@ -1,0 +1,85 @@
+# TSPU behaviour as measured in March-April 2022.
+# Source: Xue et al., "TSPU: Russia's Decentralized Censorship System", IMC 2022.
+# Domains are the examples named in the paper. Addresses follow the lab
+# layout (docs/lab.md): subscribers in 100.64.0.0/10, the internet elsewhere.
+
+[profile]
+name = "tspu-2022"
+description = "SNI-I/II/IV, QUIC v1 and IP blocking with the timeouts measured in IMC 2022"
+
+[network]
+local = ["100.64.0.0/10"]
+
+[inspection]
+window = 8
+unknown_abort_bytes = 100
+inspect_remote = false
+local_initiator_only = true
+
+[conntrack]
+syn_sent = 60
+syn_received = 105
+established = 480
+
+[references.imc2022]
+title = "Xue et al., TSPU: Russia's Decentralized Censorship System (IMC 2022)"
+url = "https://dl.acm.org/doi/10.1145/3517745.3561461"
+note = "§5.2 blocking types, §5.3 state and Table 2 timeouts"
+
+[[rule]]
+id = "ip-block"
+title = "IP blocking"
+reference = "imc2022"
+[rule.trigger]
+kind = "destination"
+subnets = ["203.0.113.66/32"]
+[rule.action]
+kind = "block-address"
+
+[[rule]]
+id = "sni-iv"
+title = "SNI-IV backup filter"
+reference = "imc2022"
+when = "role-confused"
+[rule.trigger]
+kind = "sni"
+domains = ["facebook.com", "twitter.com", "instagram.com"]
+[rule.action]
+kind = "drop"
+hold_secs = 40
+
+[[rule]]
+id = "sni-ii"
+title = "SNI-II out-of-registry block"
+reference = "imc2022"
+[rule.trigger]
+kind = "sni"
+match = "exact"
+domains = ["play.google.com", "news.google.com", "nordvpn.com"]
+[rule.action]
+kind = "drop-after"
+packets = 6
+hold_secs = 420
+
+[[rule]]
+id = "sni-i"
+title = "SNI-I response rewrite"
+reference = "imc2022"
+[rule.trigger]
+kind = "sni"
+domains = ["facebook.com", "twitter.com", "instagram.com", "rutracker.org"]
+[rule.action]
+kind = "rst-response"
+hold_secs = 75
+
+[[rule]]
+id = "quic-v1"
+title = "QUIC v1 fingerprint block"
+reference = "imc2022"
+[rule.trigger]
+kind = "quic-v1"
+port = 443
+min_len = 1001
+[rule.action]
+kind = "drop"
+hold_secs = 420

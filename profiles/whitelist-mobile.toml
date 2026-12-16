@@ -1,0 +1,37 @@
+# Mobile whitelist mode ("белые списки"): default deny, only listed networks
+# stay reachable. Operators switch it on by region and time of day; the
+# allowed networks differ per operator. Source: Bedolaga KB, whitelist notes.
+# 198.51.100.0/25 stands for allowed Russian services in the lab.
+
+[profile]
+name = "whitelist-mobile"
+description = "Default-deny mobile data with an allow list of networks; DPI still runs on allowed traffic"
+
+[network]
+local = ["100.64.0.0/10"]
+
+[references.bedolaga]
+title = "Bedolaga Social Club knowledge base: whitelist subnets"
+url = "https://github.com/Rxflex/BedolagaBD/tree/main/docs/03-%D0%BE%D0%B1%D1%85%D0%BE%D0%B4-%D1%82%D1%81%D0%BF%D1%83"
+
+[[rule]]
+id = "whitelist"
+title = "Whitelist mode"
+reference = "bedolaga"
+[rule.trigger]
+kind = "outside"
+subnets = ["198.51.100.0/25"]
+[rule.action]
+kind = "drop"
+hold_secs = 420
+
+[[rule]]
+id = "sni-block"
+title = "SNI block on allowed networks"
+reference = "bedolaga"
+[rule.trigger]
+kind = "sni"
+domains = ["rutracker.org"]
+[rule.action]
+kind = "rst-response"
+hold_secs = 75

@@ -1,0 +1,71 @@
+# Behaviours reported by operators in 2024-2026. These are field reports,
+# not measurements: thresholds vary by operator, region and week.
+# Sources: net4people/bbs#490 and the Bedolaga community knowledge base
+# (docs/research/community-reports.md lists the threads).
+# 198.51.100.0/24 stands for a foreign hosting network in the lab.
+
+[profile]
+name = "community-2026"
+description = "16 KB freeze to foreign hosting, /32 bans that keep ICMP, SNI and QUIC v1 blocks"
+
+[network]
+local = ["100.64.0.0/10"]
+
+# Modern browsers send ClientHellos larger than one segment (post-quantum key
+# shares), and SNI blocking still works on them, so this device reassembles.
+[inspection]
+reassembly_bytes = 16384
+
+[references.n4p490]
+title = "net4people/bbs#490: Censor has a new method of blocking"
+url = "https://github.com/net4people/bbs/issues/490"
+note = "TCP to foreign hosting freezes after about 15-20 KB from the server"
+
+[references.bedolaga]
+title = "Bedolaga Social Club knowledge base: TSPU bypass section"
+url = "https://github.com/Rxflex/BedolagaBD/tree/main/docs/03-%D0%BE%D0%B1%D1%85%D0%BE%D0%B4-%D1%82%D1%81%D0%BF%D1%83"
+note = "per-/32 bans with ICMP still answering; freeze counted in packets on some networks"
+
+[[rule]]
+id = "ip-ban"
+title = "Per-address ban"
+reference = "bedolaga"
+[rule.trigger]
+kind = "destination"
+subnets = ["198.51.100.66/32"]
+[rule.action]
+kind = "block-address"
+allow_icmp = true
+
+[[rule]]
+id = "freeze-16k"
+title = "16 KB freeze to foreign hosting"
+reference = "n4p490"
+[rule.trigger]
+kind = "destination"
+subnets = ["198.51.100.0/24"]
+ports = []
+[rule.action]
+kind = "freeze-after"
+bytes = 16384
+
+[[rule]]
+id = "sni-block"
+title = "SNI block"
+reference = "bedolaga"
+[rule.trigger]
+kind = "sni"
+domains = ["rutracker.org", "x.com", "instagram.com"]
+[rule.action]
+kind = "rst-response"
+hold_secs = 75
+
+[[rule]]
+id = "quic-v1"
+title = "QUIC v1 fingerprint block"
+reference = "n4p490"
+[rule.trigger]
+kind = "quic-v1"
+[rule.action]
+kind = "drop"
+hold_secs = 420

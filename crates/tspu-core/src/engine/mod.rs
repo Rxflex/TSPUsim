@@ -1,0 +1,175 @@
+//! The engine: feeds packets through tracking, inspection and enforcement.
+
+mod apply;
+mod dpi;
+mod flow;
+mod matcher;
+mod narrate;
+
+pub use flow::{FlowStats, FlowSummary};
+
+use crate::conntrack::{ConnState, Connection};
+use crate::enforce::{PacketContext, Treatment};
+use crate::inspect::InspectionBudget;
+use crate::network::Side;
+use crate::packet::{self, FlowKey, Packet, Transport};
+use crate::policy::Policy;
+use crate::trace::{Event, EventKind};
+use flow::Flow;
+use std::collections::HashMap;
+use std::time::Duration;
+
+/// What to do with a packet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Verdict {
+    /// Forward unchanged.
+    Accept,
+    /// Discard.
+    Drop,
+    /// Forward these bytes instead (a rewritten packet).
+    Replace(Vec<u8>),
+}
+
+/// The verdict for one packet and the events it caused.
+#[derive(Debug, Clone)]
+pub struct Decision {
+    /// What to do with the packet.
+    pub verdict: Verdict,
+    /// Explanations, in order.
+    pub events: Vec<Event>,
+}
+
+/// A modelled TSPU device.
+#[derive(Debug)]
+pub struct Engine {
+    policy: Policy,
+    flows: HashMap<FlowKey, Flow>,
+    finished: Vec<FlowSummary>,
+}
+
+impl Engine {
+    /// Builds a device from a validated profile.
+    pub fn new(policy: Policy) -> Self {
+        Self { policy, flows: HashMap::new(), finished: Vec::new() }
+    }
+
+    /// The profile in use.
+    pub fn policy(&self) -> &Policy {
+        &self.policy
+    }
+
+    /// Processes one raw IP packet seen at time `now`.
+    pub fn process(&mut self, raw: &[u8], now: Duration) -> Decision {
+        let mut events = Vec::new();
+        let verdict = match packet::decode(raw) {
+            Ok(p) if p.fragmented => Verdict::Accept,
+            Ok(p) => self.handle(&p, now, &mut events),
+            Err(e) => {
+                events.push(Event::new(now, "-", EventKind::Malformed, format!("{e}; passed unparsed")));
+                Verdict::Accept
+            }
+        };
+        Decision { verdict, events }
+    }
+
+    /// Summaries of all flows, finished first, then the ones still tracked.
+    pub fn summaries(&self) -> Vec<FlowSummary> {
+        self.finished.iter().cloned().chain(self.flows.values().map(Flow::summary)).collect()
+    }
+
+    /// Forgets flows idle past their timeouts and returns the events.
+    pub fn sweep(&mut self, now: Duration) -> Vec<Event> {
+        let timeouts = &self.policy.conntrack;
+        let stale: Vec<FlowKey> =
+            self.flows.iter().filter(|(_, f)| f.expired(now, timeouts)).map(|(k, _)| *k).collect();
+        stale.into_iter().filter_map(|k| self.retire(k, now)).collect()
+    }
+
+    /// Drops the summaries of finished flows, to bound memory in long runs.
+    pub fn clear_finished(&mut self) {
+        self.finished.clear();
+    }
+
+    fn retire(&mut self, key: FlowKey, now: Duration) -> Option<Event> {
+        let flow = self.flows.remove(&key)?;
+        self.finished.push(flow.summary());
+        Some(Event::new(now, &flow.label, EventKind::Expired, "idle timeout: the device forgot this flow"))
+    }
+
+    fn handle(&mut self, p: &Packet<'_>, now: Duration, events: &mut Vec<Event>) -> Verdict {
+        let key = p.flow_key();
+        let sender = self.policy.network.side_of(p.src);
+        if self.flows.get(&key).is_some_and(|f| f.expired(now, &self.policy.conntrack)) {
+            events.extend(self.retire(key, now));
+        }
+        if !self.flows.contains_key(&key) {
+            let flow = self.open(p, sender, now, events);
+            self.flows.insert(key, flow);
+        }
+        let policy = &self.policy;
+        let flow = self.flows.get_mut(&key).expect("flow inserted above");
+        if flow.conn.observe(sender, p.tcp_flags(), !p.payload.is_empty(), now) {
+            events.push(Event::new(
+                now,
+                &flow.label,
+                EventKind::RoleConfused,
+                "the responder sent its own SYN: the device can no longer tell client from server",
+            ));
+        }
+        for e in flow.enforcements.extract_if(.., |e| e.expired(now)) {
+            events.push(
+                Event::new(now, &flow.label, EventKind::Expired, "block idle past its hold time: forgotten")
+                    .with_rule(&e.rule, None),
+            );
+        }
+        dpi::inspect(policy, flow, p, sender, now, events);
+        let ctx = PacketContext {
+            sender,
+            initiator: flow.conn.initiator(),
+            tcp: matches!(p.transport, Transport::Tcp { .. }),
+            icmp: p.transport == Transport::Icmp,
+            payload_len: p.payload.len(),
+            wire_len: p.raw.len(),
+            now,
+        };
+        let treatment = apply::enforce(flow, &ctx, events);
+        apply::count(flow, sender, p.payload.len(), treatment);
+        match treatment {
+            Treatment::Pass => Verdict::Accept,
+            Treatment::Drop => Verdict::Drop,
+            Treatment::RstAck => packet::to_rst_ack(p.raw).map_or(Verdict::Drop, Verdict::Replace),
+        }
+    }
+
+    fn open(&self, p: &Packet<'_>, sender: Side, now: Duration, events: &mut Vec<Event>) -> Flow {
+        let (from, to) = (p.source(), p.destination());
+        let label = format!("{} {from} → {to}", p.flow_key().protocol());
+        let conn = Connection::open(sender, p.tcp_flags(), now);
+        let note = match conn.state() {
+            ConnState::MidStream => "; no SYN seen, so this flow is never inspected",
+            _ => "",
+        };
+        events.push(Event::new(
+            now,
+            &label,
+            EventKind::FlowOpened,
+            format!("opened by the {sender:?} side{note}"),
+        ));
+        let mut flow = Flow {
+            label,
+            conn,
+            budget: InspectionBudget::new(&self.policy.inspection),
+            enforcements: Vec::new(),
+            stats: FlowStats::default(),
+            observed: None,
+            fired: None,
+            reassembly: Vec::new(),
+            last_note: None,
+        };
+        let remote = if sender == Side::Local { to } else { from };
+        if let Some(hit) = matcher::flow_start_rule(&self.policy, remote, p.flow_key().protocol()) {
+            dpi::install(&self.policy, &mut flow, &hit, now, events);
+        }
+        flow
+    }
+}

@@ -1,0 +1,81 @@
+//! Plain-language text for trace events.
+
+use crate::enforce::Treatment;
+use crate::inspect::{Finding, StopReason};
+use crate::policy::{Action, InspectionSettings};
+
+pub(super) fn finding(f: &Finding) -> Option<String> {
+    Some(match f {
+        Finding::TlsClientHello { sni: Some(h) } => format!("TLS ClientHello, SNI `{h}`"),
+        Finding::TlsClientHello { sni: None } => "TLS ClientHello without SNI".into(),
+        Finding::TlsPartial { have, need } => {
+            format!("start of a TLS handshake record: {have} of {need} bytes in hand, SNI not readable yet")
+        }
+        Finding::TlsOther { reason } => format!("TLS record, no SNI read: {reason}"),
+        Finding::HttpRequest { host: Some(h) } => format!("HTTP request, Host `{h}`"),
+        Finding::HttpRequest { host: None } => "HTTP request without Host".into(),
+        Finding::QuicV1 { len } => format!("QUIC v1 long header, {len} bytes"),
+        Finding::Unknown { .. } => return None,
+    })
+}
+
+pub(super) fn observed_label(f: &Finding) -> Option<String> {
+    match f {
+        Finding::TlsClientHello { sni: Some(h) } => Some(format!("TLS SNI {h}")),
+        Finding::HttpRequest { host: Some(h) } => Some(format!("HTTP Host {h}")),
+        Finding::QuicV1 { .. } => Some("QUIC v1".into()),
+        _ => None,
+    }
+}
+
+pub(super) fn stop(reason: StopReason, s: &InspectionSettings) -> String {
+    match reason {
+        StopReason::UnknownPayload => format!(
+            "unrecognised payload over {} bytes: the DPI stops looking at this flow",
+            s.unknown_abort_bytes
+        ),
+        StopReason::WindowExhausted => {
+            format!("inspected {} payload packets without a trigger: the DPI gives up on this flow", s.window)
+        }
+        StopReason::Triggered => "a rule fired".into(),
+    }
+}
+
+pub(super) fn action(a: &Action) -> String {
+    match a {
+        Action::RstResponse { hold_secs } => {
+            format!("remote packets will be cut to RST/ACK; the block is forgotten after {hold_secs} s idle")
+        }
+        Action::DropAfter { packets, hold_secs } => {
+            format!(
+                "{packets} more packets pass, then both directions drop; forgotten after {hold_secs} s idle"
+            )
+        }
+        Action::Drop { hold_secs } => {
+            format!("every packet of the flow drops, this one too; forgotten after {hold_secs} s idle")
+        }
+        Action::Throttle { rate_bytes, hold_secs, .. } => {
+            format!(
+                "packets above {rate_bytes} B/s are dropped in both directions; forgotten after {hold_secs} s idle"
+            )
+        }
+        Action::FreezeAfter { bytes: Some(n), .. } => {
+            format!("after {n} payload bytes from the remote side, its packets stop arriving")
+        }
+        Action::FreezeAfter { packets, .. } => {
+            format!("after {} packets from the remote side, its packets stop arriving", packets.unwrap_or(0))
+        }
+        Action::BlockAddress { allow_icmp } => format!(
+            "outgoing packets drop; replies to connections the address opened become RST/ACK; ICMP {}",
+            if *allow_icmp { "passes" } else { "drops" }
+        ),
+    }
+}
+
+pub(super) fn treatment(t: Treatment) -> &'static str {
+    match t {
+        Treatment::Pass => "packet passed",
+        Treatment::Drop => "first packet dropped",
+        Treatment::RstAck => "first packet rewritten to RST/ACK",
+    }
+}
