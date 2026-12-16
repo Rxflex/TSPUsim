@@ -1,0 +1,36 @@
+# Blocking by ClientHello fingerprint, after community reports from May 2026
+# on: proxy clients that send the outdated Chrome fingerprint of Xray/uTLS
+# fail right after the TCP handshake, whatever the SNI, while current Chrome,
+# Firefox and Safari pass.
+#
+# The real blocked hashes are not public. The JA4 below is a stand-in: the
+# ClientHello of Python's ssl module (OpenSSL 3) in the lab, so that the lab
+# shows one client blocked and curl passing. Replace it with the JA4 that
+# `tspusim analyze` prints for the client you want to study.
+
+[profile]
+name = "fingerprint-2026"
+description = "drop after a ClientHello with a listed JA3/JA4, whatever the SNI"
+
+[network]
+local = ["100.64.0.0/10"]
+
+[inspection]
+# Python's post-quantum hello spans two segments.
+reassembly_bytes = 16384
+
+[references.bedolaga]
+title = "Bedolaga Social Club knowledge base: fingerprint detection"
+url = "https://github.com/Rxflex/BedolagaBD/tree/main/docs/03-%D0%BE%D0%B1%D1%85%D0%BE%D0%B4-%D1%82%D1%81%D0%BF%D1%83"
+note = "stale uTLS Chrome fingerprints blocked from 25-26 May 2026; current Chrome and Safari pass"
+
+[[rule]]
+id = "stale-fingerprint"
+title = "Stale client fingerprint"
+reference = "bedolaga"
+[rule.trigger]
+kind = "tls-fingerprint"
+ja4 = ["t13d171100_ab0a1bf427ad_8e6e362c5eac"]
+[rule.action]
+kind = "drop"
+hold_secs = 60

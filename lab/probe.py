@@ -16,6 +16,8 @@ circumvention tools reshape it, and report what came back.
             badseq: a random sequence number the server drops as out of
             window (default); ttl=N: a TTL too small to reach the server
 --repeats N number of fakes (default 1)
+--classic   offer a classic key share only, which changes the JA4: the
+            "change the fingerprint" workaround against fingerprint blocks
 """
 import argparse
 import os
@@ -87,9 +89,11 @@ def main() -> None:
     p.add_argument("--fake")
     p.add_argument("--fool", default="badseq")
     p.add_argument("--repeats", type=int, default=1)
+    p.add_argument("--classic", action="store_true",
+                   help="classic key share only: a different JA4, as when a client changes its fingerprint")
     a = p.parse_args()
 
-    hello = client_hello(a.sni)
+    hello = client_hello(a.sni, small=a.classic)
     if a.tlsrec:
         hello = split_records(hello, a.tlsrec)
     chunks = [os.urandom(a.junk)] if a.junk else []
