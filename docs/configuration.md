@@ -16,7 +16,11 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 | `asymmetric-2022.toml` | a box that sees only upstream traffic (IMC 2022 §7.1.1) |
 | `faulty-link.toml` | a link that goes to bypass, is restored centrally, then degrades silently |
 | `upload-shaping-2026.toml` | uploads held above 300 Mbit/s for 10 minutes capped to 200 Mbit/s; downloads untouched |
+| `mobile-siberia-2026.toml` | extends `base/mobile-2026.toml`: whitelist mode from 11:00 to 01:00 at UTC+7 |
+| `daytime-throttle-2025.toml` | flows to foreign hosting policed to 500 kbit/s from 09:00 to 23:00 Moscow time |
 | `overload-2026.toml` | a node that fails open above its capacity, plus an exemption list (press reports, unconfirmed) |
+
+`profiles/base/` holds bases that other profiles extend.
 
 `tspusim profile <file>` validates a profile and prints it in plain language.
 
@@ -28,6 +32,16 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 |---|---|---|
 | `name` | string | short name, shown in reports |
 | `description` | string | what the profile models |
+| `extends` | path | a profile to start from, relative to this file |
+| `without` | list of ids | inherited rules to leave out |
+| `operator`, `region`, `access` | string | what the profile stands for, e.g. `access = "mobile"`; shown by `tspusim profile` |
+
+A profile that `extends` another starts from it. Its own values win and its
+tables merge key by key. A `[[rule]]` with an inherited rule's `id` changes
+only the keys it sets, so `id = "whitelist"` with `active = [...]` gives the
+base rule hours. To change a trigger's `kind`, leave the old rule out with
+`without` and add one under a new id. Bases chain up to eight levels.
+`extends` needs a file: `Policy::from_toml` rejects it.
 
 ### `[network]`
 
@@ -82,6 +96,7 @@ not inspected by the DPI.
 | `flap_secs` | `3` | how long the link is down when it switches to or from bypass |
 | `schedule` | `[]` | link commands at fixed times, see below |
 | `seed` | `1` | seed of the random choices (rule shares, degraded-link loss) |
+| `utc_offset` | `+03:00` | the box's local time, for rule hours |
 
 A box that does not see both directions takes a SYN/ACK as the start of a
 flow and its sender as the client, as the upstream-only boxes in IMC 2022
@@ -126,12 +141,24 @@ each second are still filtered. Fail-open rests on press reports only.
 | `ports` | remote ports the rule applies to; empty means all |
 | `share` | `1.0` by default; the rule acts on this share (0–1] of the flows it matches, the rest are spared |
 | `sticky_secs` | `0` by default; keep the draw for a client and server address pair this long, so a chosen pair stays blocked (or spared) |
+| `active` | local hours the rule is on, e.g. `["08:00-23:00"]`; `22:00-06:00` runs past midnight; empty means always |
+| `days` | weekdays the rule is on (`mon` … `sun`); a window counts for the day it starts; empty means every day |
 
 Rules are checked in file order; the first matching DPI rule fires. A rule
 that loses its draw does not fire, and the next matching rule is tried; the
 event stream says the flow was spared. Draws come from a fixed-seed
 generator (`[device] seed`, default 1), so a replay gives the same result. Flow-start
 rules (`destination`, `outside`) and one DPI rule can apply to the same flow.
+
+### Hours
+
+Rule hours follow the box's wall clock in `utc_offset`. `tspusim analyze`
+takes the clock from the capture's timestamps and `tspusim inline` from the
+system clock; `--clock 23:58` or `--clock "sat 23:58"` makes either start at
+that local time instead. Outside its hours a rule does not match. When its
+hours end, flows it acts on are let go (a `lifted` event). When the hours of
+a `destination` or `outside` rule begin, flows already open are caught on
+their next packet, as when an operator switches whitelist mode on.
 
 ## Triggers
 

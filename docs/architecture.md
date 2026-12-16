@@ -65,6 +65,12 @@ For every packet `Engine::process(bytes, time)`:
    packet adds its IP length to a per-second slot per direction; a
    `sustained-rate` rule fires once its direction has stayed at the rate
    for `window_secs` whole seconds.
+
+   **Hours** (`clock`, `engine/schedule`): each packet gets the box's local
+   time from the run's clock and `utc_offset`. A rule outside its `active`
+   hours or `days` does not match, its enforcers are lifted from flows, and
+   a `destination` or `outside` rule whose hours begin is run again on
+   flows already open.
 6. **Enforce** (`enforce`, `engine/apply`): each rule that fired leaves an
    enforcer on the flow. Every enforcer sees every packet; the harshest
    treatment wins (drop over RST/ACK over pass). Enforcers with a hold time
@@ -78,11 +84,12 @@ For every packet `Engine::process(bytes, time)`:
 |---|---|
 | `packet` | `Packet`, `FlowKey`, decoding, the RST/ACK rewrite |
 | `network` | `Side`, `NetworkMap` |
+| `clock` | `UtcOffset`, `LocalTime`, hour windows, the `--clock` start time |
 | `device` | path visibility, the link and its bypass switch, capacity, exemption list |
 | `fragment` | IPv4 fragment queues, release with the first fragment's TTL |
 | `conntrack` | `Connection` state machine and timeouts |
 | `inspect` | `Finding`, the ClientHello and HTTP readers, JA3/JA4, QUIC Initial decryption and CRYPTO stream, `InspectionBudget` |
-| `policy` | profile format, `Rule`, `Trigger`, `Action`, validation |
+| `policy` | profile format, `extends` inheritance, `Rule`, `Trigger`, `Action`, validation |
 | `enforce` | the `Enforcer` trait and one type per action |
 | `engine` | `Engine`, flows, rule matching, narration |
 | `trace` | `Event`, `EventKind` |

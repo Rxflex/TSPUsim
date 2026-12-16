@@ -33,6 +33,9 @@ prefixes: edit a copy of the profile to set your own subscriber network.
 the traffic as it would leave the device: dropped packets removed, rewritten
 packets in their RST/ACK form. Open both files in Wireshark to compare.
 
+Rules with hours follow the capture's own timestamps. `--clock "sat 23:58"`
+replays the capture as if it started at that local time.
+
 ## Run the lab
 
 See [lab.md](lab.md).

@@ -147,6 +147,25 @@ sudo lab/lab.sh client python3 lab/bulk.py download 198.51.100.7 10
 The upload settles below the 250 KB/s cap: the policer drops instead of
 queueing, and TCP backs off on every loss, as with the 2021 throttling.
 
+## Hours
+
+`lab.sh run` passes extra arguments to `tspusim inline`, so `--clock` sets
+the box's local time. With `profiles/mobile-siberia-2026.toml`, whose
+whitelist runs from 11:00 to 01:00 at UTC+7:
+
+```bash
+sudo lab/lab.sh run profiles/mobile-siberia-2026.toml --clock 10:59
+```
+
+```bash
+sudo lab/lab.sh client ping -c 100 203.0.113.66
+```
+
+| Start | Result |
+|---|---|
+| `--clock 10:59` | the ping answers for a minute, then stops: at 11:00 the running flow is caught; `198.51.100.7` stays reachable |
+| `--clock 00:59` | the ping is dropped for a minute, then answers: at 01:00 the rule is lifted |
+
 ## Link faults by hand
 
 While `lab.sh run` is going, `lab.sh ctl` sends link commands to the box:

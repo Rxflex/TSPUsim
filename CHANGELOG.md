@@ -26,6 +26,13 @@ project uses [Semantic Versioning](https://semver.org/).
 - JA3 and JA4 fingerprints of every ClientHello over TCP or QUIC, shown in
   the event stream and checked against Wireshark; the `tls-fingerprint`
   trigger matches them, exactly or by prefix.
+- Hours and regions: `active` hours and `days` on any rule, checked
+  against the box's local time (`[device] utc_offset`); a rule whose hours
+  end lifts its blocks, an address rule whose hours begin catches running
+  flows. `--clock` on `analyze` and `inline` sets the start time.
+  `[profile] extends` and `without` build operator and region profiles on a
+  base; new profiles `mobile-siberia-2026` (on `base/mobile-2026`) and
+  `daytime-throttle-2025`.
 - Upload shaping: the `sustained-rate` trigger fires once a flow's rate in
   one direction holds for a window of seconds, and `throttle` takes a
   `direction`; new profile `upload-shaping-2026` (BedolagaBD B15) and
