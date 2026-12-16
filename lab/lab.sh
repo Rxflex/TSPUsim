@@ -3,7 +3,7 @@
 #
 #   tspu-client (100.64.0.2)  --  tspu-box (NFQUEUE -> tspusim)  --  tspu-net (198.51.100.7, .66; 203.0.113.66)
 #
-# Usage: sudo lab/lab.sh up | run [profile] | client <cmd...> | net <cmd...> | ctl <command> | capture FILE | down
+# Usage: sudo lab/lab.sh up | run [profile] [--clock HH:MM] | client <cmd...> | net <cmd...> | ctl <command> | capture FILE | down
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -62,12 +62,13 @@ servers() {
 
 run() {
   local profile="${1:-$ROOT/profiles/tspu-2022.toml}"
+  shift || true # the rest goes to tspusim inline, e.g. --clock 10:59
   local bin="$ROOT/target/release/tspusim"
   # Rebuild when cargo is at hand, so the lab never runs a stale binary.
   if command -v cargo >/dev/null; then (cd "$ROOT" && cargo build --release -q); fi
   [ -x "$bin" ] || { echo "build first: cargo build --release" >&2; exit 1; }
   exec ip netns exec tspu-box "$bin" inline --queue "$QUEUE" --profile "$profile" \
-    --control "$STATE/control.sock"
+    --control "$STATE/control.sock" "$@"
 }
 
 capture() { # raw traffic between client and box, for `tspusim analyze`
