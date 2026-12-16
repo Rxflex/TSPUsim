@@ -1,0 +1,113 @@
+# A TSPU in front of a Russian datacenter, as measured from a VPS there on
+# 16 December 2026 (docs/research/measurements-2026-12.md). Only measured
+# behaviour is here; VPN handshakes over UDP and handshake bursts were not
+# tested or not seen, so they are left out.
+#
+# Lab addresses: 198.51.100.0/25 stands for foreign hosting that freezes
+# (Vultr in the measurement), 198.51.100.66 for a banned hosting address on
+# which TCP connects and no data passes (OVH in the measurement).
+
+[profile]
+name = "datacenter-2026"
+description = "Measured December 2026: silent SNI, Host and QUIC SNI drops, first hello decides, random payloads cut in half the flows, freeze near 25 KB"
+access = "datacenter"
+
+[network]
+local = ["100.64.0.0/10"]
+
+# Segments of a ClientHello were joined even 20 s apart, while a hello
+# split into two TLS records passed. A decoy hello that died after the box
+# (TTL 3 of 7) let the real one through: the first hello decides.
+[inspection]
+reassembly_bytes = 16384
+decide_on = "first-hello"
+
+[references.measured]
+title = "TSPUsim measurements from a Russian datacenter, December 2026"
+url = "https://github.com/Rxflex/TSPUsim/blob/main/docs/research/measurements-2026-12.md"
+note = "single VPS, one afternoon; each number is from a handful of connections"
+
+[[rule]]
+id = "sni-block"
+title = "SNI block, silent drop"
+reference = "measured"
+[rule.trigger]
+kind = "sni"
+domains = ["twitter.com", "x.com", "instagram.com", "rutracker.org", "hetzner.com"]
+[rule.action]
+kind = "drop"
+hold_secs = 60
+
+[[rule]]
+id = "host-block"
+title = "HTTP Host block, silent drop"
+reference = "measured"
+[rule.trigger]
+kind = "http-host"
+domains = ["twitter.com", "x.com", "instagram.com", "rutracker.org", "hetzner.com"]
+[rule.action]
+kind = "drop"
+hold_secs = 60
+
+[[rule]]
+id = "quic-sni"
+title = "QUIC SNI block"
+reference = "measured"
+[rule.trigger]
+kind = "quic-sni"
+domains = ["twitter.com", "x.com", "instagram.com", "rutracker.org", "hetzner.com"]
+[rule.action]
+kind = "drop"
+hold_secs = 60
+
+# 8 of 8 connections whose first record claimed to be a TLS handshake and
+# held random bytes were dropped; TLS application data headers passed.
+[[rule]]
+id = "bad-handshake"
+title = "Unreadable TLS handshake"
+reference = "measured"
+[rule.trigger]
+kind = "protocol"
+protocols = ["bad-handshake"]
+[rule.action]
+kind = "drop"
+hold_secs = 60
+
+# 27 of 48 random first payloads from 100 to 1200 bytes were dropped,
+# with no pattern by size; zeros, text and base64 always passed.
+[[rule]]
+id = "fully-encrypted"
+title = "Random-looking first payload, half the flows"
+reference = "measured"
+share = 0.5
+[rule.trigger]
+kind = "protocol"
+protocols = ["fully-encrypted"]
+min_len = 100
+[rule.action]
+kind = "drop"
+hold_secs = 60
+
+# One download: 24,923 bytes of server payload arrived, then nothing and
+# no RST.
+[[rule]]
+id = "freeze-25k"
+title = "Freeze near 25 KB to foreign hosting"
+reference = "measured"
+[rule.trigger]
+kind = "destination"
+subnets = ["198.51.100.0/25"]
+[rule.action]
+kind = "freeze-after"
+bytes = 24923
+
+[[rule]]
+id = "data-ban"
+title = "Banned address: handshake passes, data does not"
+reference = "measured"
+[rule.trigger]
+kind = "destination"
+subnets = ["198.51.100.66/32"]
+[rule.action]
+kind = "drop-payload"
+hold_secs = 60
