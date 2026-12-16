@@ -13,6 +13,14 @@ const EXT_SERVER_NAME: u16 = 0x0000;
 
 /// Returns `None` if the payload does not start like a TLS record.
 pub(super) fn classify(payload: &[u8]) -> Option<Finding> {
+    // A segment shorter than the record header can still open a handshake
+    // record; a reassembling DPI must wait for the rest.
+    if payload.len() < 5
+        && payload.first() == Some(&RECORD_HANDSHAKE)
+        && payload.get(1).is_none_or(|&v| v == 3)
+    {
+        return Some(Finding::TlsPartial { have: payload.len(), need: 5 });
+    }
     let mut r = Reader::new(payload);
     let content_type = r.u8()?;
     let major = r.u8()?;
