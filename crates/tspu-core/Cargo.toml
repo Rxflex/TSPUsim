@@ -1,0 +1,25 @@
+[package]
+description = "A research model of the Russian TSPU deep packet inspection middlebox"
+name = "tspu-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+etherparse = "0.21.1"
+httparse = "1.10.1"
+ipnet = { version = "2.12.3", features = ["serde"] }
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.21"
+toml = "1.2.3"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+etherparse = "0.21.1"

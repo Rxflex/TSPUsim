@@ -1,0 +1,26 @@
+[package]
+description = "Run the TSPU model over captures or inline on live traffic"
+name = "tspusim"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+etherparse = "0.21.1"
+pcap-file = "3.0.0"
+serde_json = "1.0.157"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+tspu-core = { version = "0.1.0", path = "../tspu-core" }
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nfq = "0.2.6"
