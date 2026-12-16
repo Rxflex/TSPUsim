@@ -31,7 +31,9 @@ Nothing leaves the page.
 
   Presets set up the common cases: a blocked SNI, a split post-quantum
   hello that a 2022 box misses, QUIC with a decoy that decides the flow,
-  and the 16 KB freeze to hosting.
+  the 16 KB freeze to hosting, and two 2026 mobile requests to a Russian
+  address: with an allowed server name (a bridge) it passes, with another
+  it freezes.
 - **Replay a capture.** pcap or pcapng, with Ethernet, Linux cooked or raw IP
   frames, up to 64 MB. *Use the lab sample capture* loads
   `examples/lab-sample.pcap`. Subscriber addresses must be inside the

@@ -139,16 +139,20 @@ each second are still filtered. Fail-open rests on press reports only.
 | `action` | table with `kind`, see below |
 | `transport` | `tcp` or `udp`; unset means both |
 | `ports` | remote ports the rule applies to; empty means all |
+| `remote` | remote prefixes the rule applies to, e.g. `["203.0.113.0/24"]`; empty means all |
 | `share` | `1.0` by default; the rule acts on this share (0–1] of the flows it matches, the rest are spared |
 | `sticky_secs` | `0` by default; keep the draw for a client and server address pair this long, so a chosen pair stays blocked (or spared) |
 | `active` | local hours the rule is on, e.g. `["08:00-23:00"]`; `22:00-06:00` runs past midnight; empty means always |
 | `days` | weekdays the rule is on (`mon` … `sun`); a window counts for the day it starts; empty means every day |
+| `ban` | table that also bans the remote address when the rule fires, see [Bans](#bans) |
 
 Rules are checked in file order; the first matching DPI rule fires. A rule
 that loses its draw does not fire, and the next matching rule is tried; the
 event stream says the flow was spared. Draws come from a fixed-seed
-generator (`[device] seed`, default 1), so a replay gives the same result. Flow-start
-rules (`destination`, `outside`) and one DPI rule can apply to the same flow.
+generator (`[device] seed`, default 1), so a replay gives the same result. Every
+flow-start rule (`destination`, `outside`) that matches a new flow applies,
+and one DPI rule can join them; their enforcers stack and the harshest
+outcome for each packet wins.
 
 ### Hours
 
@@ -172,6 +176,9 @@ their next packet, as when an operator switches whitelist mode on.
 | `tls-fingerprint` | `ja3`, `ja4` | a ClientHello over TCP or QUIC has a listed JA3 hash or JA4; a pattern ending in `*` matches by prefix |
 | `destination` | `subnets`, `ports` | a flow opens with the remote address in `subnets` (and port in `ports`, if set) |
 | `outside` | `subnets` | a flow opens with the remote address in none of `subnets` |
+| `sni-outside` | `domains`, `match` | a ClientHello over TCP or QUIC has no SNI, or one not on the list (an SNI allow list) |
+| `hello-burst` | `count`, `window_secs` | `count` complete ClientHellos with the same SNI and JA4 reach one server address within `window_secs`, counted over all flows; hellos without SNI are not counted |
+| `protocol` | `protocols`, `min_len` (0) | a payload of at least `min_len` bytes is recognised as one of `wireguard`, `openvpn` or `fully-encrypted` |
 | `sustained-rate` | `direction` (`both`), `rate_bytes`, `window_secs` | the flow's IP bytes in `direction` (`upload`, `download` or `both`) reach `rate_bytes` in each of `window_secs` whole seconds in a row |
 
 `match` is `suffix` (default: the domain and its subdomains), `exact` or
@@ -205,6 +212,55 @@ that do not carry it already, so once its `hold_secs` runs out a flow still
 going fast is caught again after another window. `upload` means packets
 sent by the `local` side. The meter counts what reaches the box, before any
 enforcer drops it.
+
+### Protocols
+
+`wireguard` matches the handshake initiation: message type 1, three zero
+bytes, 148 bytes in all. `openvpn` matches the client's hard reset (opcode
+7 or 10, key id 0) over UDP, or over TCP behind its two-byte length.
+Obfuscated forks such as AmneziaWG change exactly these bytes.
+
+`fully-encrypted` judges only the first payload the client sends in a
+flow, and only when no protocol is recognised in it. The payload counts
+as random unless one of the exemptions of Wu et al. (USENIX Security
+2023) applies: on average fewer than 3.4 or more than 4.6 bits set per
+byte, six printable bytes at the start, more than half printable, or a
+run of more than 20 printable bytes. That is why a protocol-like prefix
+such as `POST /` defeats it. A random-looking payload is still opaque data
+for `unknown_abort_bytes`.
+
+### Handshake bursts
+
+`hello-burst` keeps, per rule, the times of recent ClientHellos for each
+server address, SNI and JA4. The hello that brings the count within the
+window to `count` fires the rule on its own flow. Combine it with a short
+`ban` to cut the server's other connections too, as the reported freeze
+does.
+
+## Bans
+
+A rule with a `[rule.ban]` table puts the remote address of the flow it
+fires on onto a list kept by the whole box. Once the ban starts, every
+flow to a banned address, new or open, gets the `block-address` treatment
+(a `banned` event), until the ban runs out.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `secs` | required | how long the ban lasts |
+| `after_secs` | `0` | delay between the trigger and the ban, for lists that reach boxes later |
+| `prefix_v4`, `prefix_v6` | `32`, `64` | prefix banned around the address |
+| `transport` | both | `tcp` or `udp` to cut only that transport |
+| `allow_icmp` | `false` | let pings through |
+| `widen_after` | `0` (never) | once this many addresses inside the wider prefix are banned by the rule, ban the wider prefix |
+| `widen_v4`, `widen_v6` | `24`, `48` | the wider prefix |
+
+```toml
+[rule.ban]
+after_secs = 600
+secs = 2592000
+allow_icmp = true
+widen_after = 2
+```
 
 ## Actions
 

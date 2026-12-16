@@ -10,6 +10,7 @@
 | [stand.md](stand.md) | the public stand: WireGuard peers and the web view |
 | [configuration.md](configuration.md) | profile format, triggers, actions |
 | [architecture.md](architecture.md) | crates, modules, packet path |
+| [research/tspu-2026.md](research/tspu-2026.md) | the 2026 model: evidence, rules, what is left out |
 | [research/tspu-device.md](research/tspu-device.md) | the box itself: ownership, placement, bypass, control, fingerprints |
 | [research/papers.md](research/papers.md) | published measurements and how each is modelled |
 | [research/community-reports.md](research/community-reports.md) | 2024–2026 field reports and circumvention methods |

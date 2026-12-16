@@ -50,18 +50,31 @@ For every packet `Engine::process(bytes, time)`:
    flow seen without a SYN is `MidStream` and never inspected. A bare SYN
    from the responder marks the flow `role_confused`.
 3. **Flow-start rules** (`policy`, `engine/matcher`): on a new flow,
-   `destination` and `outside` triggers check the remote address.
+   `destination` and `outside` triggers check the remote address; every
+   one that matches attaches its enforcer.
+
+   **Bans** (`engine/bans`): on every packet, a flow whose remote address
+   is on the box's ban list gets an address block, and loses it when the
+   ban runs out. Rules with a `ban` table add to the list when they fire;
+   `Engine::sweep` forgets bans that ran out.
 4. **Inspect** (`inspect`, `engine/dpi`): while the flow's budget lasts,
    payloads from the local side are classified: TLS ClientHello (strict,
    single record), partial TLS record, HTTP request, decrypted QUIC v1
-   Initial (SNI or partial ClientHello), other QUIC v1 long header or
-   unknown. An unknown payload over `unknown_abort_bytes` ends inspection;
+   Initial (SNI or partial ClientHello), other QUIC v1 long header,
+   WireGuard or OpenVPN handshake, or unknown. An unknown first payload
+   from the client that looks random is classed as fully encrypted. An unknown payload over `unknown_abort_bytes` ends inspection;
    so does an exhausted `window`. With `reassembly_bytes` set, segments are
    joined until a TLS record is complete.
 5. **Match** (`engine/matcher`, `engine/lottery`): a rule's `transport` and
    `ports` must fit the flow; a rule with a `share` draws once per flow (or
    per address pair, if sticky). DPI triggers (`sni`, `http-host`,
-   `quic-v1`, `quic-sni`, `tls-fingerprint`) check the finding, subject to the rule's `when` condition.
+   `quic-v1`, `quic-sni`, `tls-fingerprint`, `sni-outside`, `protocol`)
+   check the finding, subject to the rule's `when` condition and `remote`
+   prefixes.
+
+   **Bursts** (`engine/burst`): complete ClientHellos are counted per
+   server address, SNI and JA4 over all flows; a `hello-burst` rule fires
+   when its count is reached within its window.
 
    **Meter** (`engine/shaping`): independently of the DPI budget, every
    packet adds its IP length to a per-second slot per direction; a
@@ -90,10 +103,10 @@ For every packet `Engine::process(bytes, time)`:
 | `device` | path visibility, the link and its bypass switch, capacity, exemption list |
 | `fragment` | IPv4 fragment queues, release with the first fragment's TTL |
 | `conntrack` | `Connection` state machine and timeouts |
-| `inspect` | `Finding`, the ClientHello and HTTP readers, JA3/JA4, QUIC Initial decryption and CRYPTO stream, `InspectionBudget` |
-| `policy` | profile format, `extends` inheritance, `Rule`, `Trigger`, `Action`, validation |
+| `inspect` | `Finding`, the ClientHello and HTTP readers, JA3/JA4, QUIC Initial decryption and CRYPTO stream, VPN handshake signatures and the randomness test, `InspectionBudget` |
+| `policy` | profile format, `extends` inheritance, `Rule`, `Trigger`, `Action`, `BanSpec`, validation |
 | `enforce` | the `Enforcer` trait and one type per action |
-| `engine` | `Engine`, flows, rule matching, narration, `Replay` for offline runs |
+| `engine` | `Engine`, flows, rule matching, the ban list and handshake-burst counters, narration, `Replay` for offline runs |
 | `capture` | pcap and pcapng reading from bytes, link-layer stripping |
 | `craft` | ClientHello, QUIC Initial and whole-exchange builders |
 | `trace` | `Event`, `EventKind` |

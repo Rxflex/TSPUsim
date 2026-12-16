@@ -7,6 +7,19 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The TSPU of late 2026: `profiles/base/tspu-2026.toml` with
+  `tspu-2026-fixed` and `tspu-2026-mobile` on top, every rule cited, and
+  `docs/research/tspu-2026.md` on the evidence and what is left out. The
+  playground ships them with two mobile presets.
+- Bans: a `[rule.ban]` table puts the flagged server on a box-wide list
+  after a delay, per /32 or /64, for one transport or all, with pings left
+  open, widening to the /24 after enough bans; a `banned` event. Bans run
+  out.
+- Triggers `protocol` (WireGuard and OpenVPN handshakes, and a fully
+  encrypted first payload by the exemptions of Wu et al. 2023),
+  `hello-burst` (parallel ClientHellos to one server, counted across
+  flows) and `sni-outside` (an SNI allow list).
+- `remote` on any rule limits it to remote prefixes.
 - `tspu-core`: packet decoding, connection tracking with the IMC 2022
   timeouts, a strict ClientHello reader, HTTP Host and QUIC v1 detection,
   an inspection budget, optional TLS record reassembly, and enforcers for
@@ -79,6 +92,8 @@ project uses [Semantic Versioning](https://semver.org/).
   a device.
 
 ### Changed
+- Every address rule that matches a new flow applies, not only the first,
+  so whitelist mode stacks with the hosting freeze.
 - The lab queues packets before routing, so TTL-1 fakes reach the model.
 - `community-2026` blocks QUIC by SNI instead of the blanket v1 fingerprint.
 - The lab server also serves HTTPS on 8443.
