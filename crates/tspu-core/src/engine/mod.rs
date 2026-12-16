@@ -7,10 +7,12 @@ mod gate;
 mod lottery;
 mod matcher;
 mod narrate;
+mod schedule;
 mod shaping;
 
 pub use flow::{FlowStats, FlowSummary};
 
+use crate::clock::LocalTime;
 use crate::conntrack::{ConnState, Connection};
 use crate::device::{Link, Load, Sees};
 use crate::enforce::{PacketContext, Treatment};
@@ -72,6 +74,8 @@ pub struct Engine {
     lottery: Lottery,
     exempt_seen: HashSet<FlowKey>,
     next_id: u64,
+    /// Unix time at `now` = 0.
+    clock: Duration,
 }
 
 impl Engine {
@@ -89,7 +93,19 @@ impl Engine {
             lottery,
             exempt_seen: HashSet::new(),
             next_id: 0,
+            clock: Duration::ZERO,
         }
+    }
+
+    /// Sets the Unix time that `now` = 0 stands for, so rule hours follow
+    /// the wall clock. Without it, time starts at 1 January 1970 00:00 UTC.
+    pub fn set_clock(&mut self, unix_at_zero: Duration) {
+        self.clock = unix_at_zero;
+    }
+
+    /// The box's local time at `now`.
+    pub fn local_time(&self, now: Duration) -> LocalTime {
+        LocalTime::at(self.clock + now, self.policy.device.utc_offset)
     }
 
     /// The profile in use.
@@ -158,6 +174,8 @@ impl Engine {
     fn handle(&mut self, p: &Packet<'_>, now: Duration, events: &mut Vec<Event>) -> Verdict {
         let key = p.flow_key();
         let sender = self.policy.network.side_of(p.src);
+        let local = self.local_time(now);
+        self.lottery.local = Some(local);
         if self.flows.get(&key).is_some_and(|f| f.expired(now, &self.policy.conntrack)) {
             events.extend(self.retire(key, now));
         }
@@ -181,6 +199,8 @@ impl Engine {
                     .with_rule(&e.rule, None),
             );
         }
+        schedule::lift(policy, flow, local, now, events);
+        schedule::engage(policy, &mut self.lottery, flow, p, sender, now, events);
         dpi::inspect(policy, &mut self.lottery, flow, p, sender, now, events);
         shaping::observe(policy, &mut self.lottery, flow, p, sender, now, events);
         let ctx = PacketContext {

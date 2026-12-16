@@ -1,7 +1,9 @@
-//! Rules that act on a share of flows: the draw, kept per flow and, for a
-//! sticky rule, per client and server address pair.
+//! Whether a matched rule acts: its hours, then, for rules that act on a
+//! share of flows, the draw, kept per flow and, for a sticky rule, per
+//! client and server address pair.
 
 use super::flow::Flow;
+use crate::clock::LocalTime;
 use crate::policy::Rule;
 use crate::random::Rng;
 use crate::trace::{Event, EventKind};
@@ -13,15 +15,17 @@ use std::time::Duration;
 pub(super) struct Lottery {
     rng: Rng,
     sticky: HashMap<(IpAddr, IpAddr, String), (bool, Duration)>,
+    /// Local time of the packet being processed.
+    pub local: Option<LocalTime>,
 }
 
 impl Lottery {
     pub fn new(seed: u64) -> Self {
-        Self { rng: Rng::new(seed), sticky: HashMap::new() }
+        Self { rng: Rng::new(seed), sticky: HashMap::new(), local: None }
     }
 
-    /// Whether `rule` acts on this flow. Draws once per flow; a spared flow
-    /// gets an event.
+    /// Whether `rule` acts on this flow: it must be within its hours. Draws
+    /// once per flow; a spared flow gets an event.
     pub fn admit(
         &mut self,
         rule: &Rule,
@@ -30,6 +34,9 @@ impl Lottery {
         now: Duration,
         events: &mut Vec<Event>,
     ) -> bool {
+        if self.local.is_some_and(|t| !rule.active_at(t)) {
+            return false;
+        }
         if rule.share >= 1.0 {
             return true;
         }

@@ -2,6 +2,7 @@
 //! behaviours (rules) a modelled TSPU applies.
 
 mod domain;
+mod inherit;
 mod rule;
 mod settings;
 
@@ -59,6 +60,21 @@ pub struct ProfileInfo {
     /// What the profile models.
     #[serde(default)]
     pub description: String,
+    /// Profile this one starts from, relative to its file.
+    #[serde(default)]
+    pub extends: Option<String>,
+    /// Ids of inherited rules to leave out.
+    #[serde(default)]
+    pub without: Vec<String>,
+    /// Operator the profile stands for.
+    #[serde(default)]
+    pub operator: Option<String>,
+    /// Region the profile stands for.
+    #[serde(default)]
+    pub region: Option<String>,
+    /// Access type, such as `mobile` or `fixed`.
+    #[serde(default)]
+    pub access: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -108,22 +124,29 @@ pub struct Policy {
 }
 
 impl Policy {
-    /// Reads and validates a TOML profile from disk.
+    /// Reads and validates a TOML profile from disk, with the profiles it
+    /// extends.
     ///
     /// # Errors
-    /// Returns [`PolicyError`] if the file cannot be read or is invalid.
+    /// Returns [`PolicyError`] if a file cannot be read or is invalid.
     pub fn load(path: &Path) -> Result<Self, PolicyError> {
-        let text = std::fs::read_to_string(path)
-            .map_err(|source| PolicyError::Io { path: path.display().to_string(), source })?;
-        Self::from_toml(&text)
+        Self::build(inherit::resolve(path)?.try_into()?)
     }
 
-    /// Parses and validates a TOML profile.
+    /// Parses and validates a TOML profile. `extends` needs a file; use
+    /// [`Policy::load`].
     ///
     /// # Errors
     /// Returns [`PolicyError`] if the TOML is malformed or inconsistent.
     pub fn from_toml(text: &str) -> Result<Self, PolicyError> {
         let file: ProfileFile = toml::from_str(text)?;
+        if file.profile.extends.is_some() {
+            return Err(PolicyError::Invalid("`extends` works only for profiles loaded from a file".into()));
+        }
+        Self::build(file)
+    }
+
+    fn build(file: ProfileFile) -> Result<Self, PolicyError> {
         let mut policy = Self {
             info: file.profile,
             network: NetworkMap::new(file.network.local),

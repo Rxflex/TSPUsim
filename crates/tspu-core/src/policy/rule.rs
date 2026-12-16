@@ -1,4 +1,5 @@
 use super::domain::DomainSet;
+use crate::clock::{LocalTime, Weekday, Window};
 use ipnet::IpNet;
 use serde::Deserialize;
 
@@ -34,6 +35,29 @@ pub struct Rule {
     /// Only this transport.
     #[serde(default)]
     pub transport: Option<RuleTransport>,
+    /// Local hours the rule is on, e.g. `["08:00-23:00"]`; empty means
+    /// always. Operators switch whitelist mode and throttling by time of day.
+    #[serde(default)]
+    pub active: Vec<Window>,
+    /// Weekdays the rule is on (a window counts for the day it starts);
+    /// empty means every day.
+    #[serde(default)]
+    pub days: Vec<Weekday>,
+}
+
+impl Rule {
+    /// Whether the rule is on at local time `t`.
+    pub fn active_at(&self, t: LocalTime) -> bool {
+        if self.active.is_empty() {
+            return self.days.is_empty() || self.days.contains(&t.weekday);
+        }
+        self.active.iter().any(|w| w.covers(t, &self.days))
+    }
+
+    /// True when the rule has hours or days.
+    pub fn scheduled(&self) -> bool {
+        !self.active.is_empty() || !self.days.is_empty()
+    }
 }
 
 fn default_share() -> f64 {

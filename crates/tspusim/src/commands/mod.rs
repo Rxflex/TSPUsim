@@ -16,12 +16,12 @@ use tspu_core::{Policy, Verdict};
 /// Runs a parsed subcommand.
 pub fn run(command: Command) -> Result<()> {
     match command {
-        Command::Analyze { capture, profile, format, after } => {
-            analyze::Analyze { capture, after, policy: load(&profile)?, format }.run()
+        Command::Analyze { capture, profile, format, after, clock } => {
+            analyze::Analyze { capture, after, policy: load(&profile)?, format, clock }.run()
         }
         #[cfg(target_os = "linux")]
-        Command::Inline { queue, control, profile, format } => {
-            inline::Inline { queue, control, policy: load(&profile)?, format }.run()
+        Command::Inline { queue, control, profile, format, clock } => {
+            inline::Inline { queue, control, policy: load(&profile)?, format, clock }.run()
         }
         #[cfg(not(target_os = "linux"))]
         Command::Inline { .. } => anyhow::bail!("inline mode needs Linux NFQUEUE"),

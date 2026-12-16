@@ -1,5 +1,6 @@
 use clap::{Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
+use tspu_core::clock::StartTime;
 
 /// A research model of the Russian TSPU DPI: see what it sees and how it reacts.
 #[derive(Debug, Parser)]
@@ -24,6 +25,10 @@ pub enum Command {
         /// Also write the traffic as it leaves the device (raw IP pcap).
         #[arg(long, value_name = "PCAP")]
         after: Option<PathBuf>,
+        /// Pretend the box's local clock showed this at the start, e.g. `23:58`
+        /// or `sat 23:58`, to see rules with hours switch.
+        #[arg(long, value_parser = parse_clock)]
+        clock: Option<StartTime>,
     },
     /// Sit inline on live traffic through a Linux NFQUEUE (needs root).
     Inline {
@@ -33,6 +38,10 @@ pub enum Command {
         /// Unix socket that takes link commands: link-down, restore, degrade LOSS.
         #[arg(long)]
         control: Option<PathBuf>,
+        /// Pretend the box's local clock showed this at the start, e.g. `23:58`
+        /// or `sat 23:58`, to see rules with hours switch.
+        #[arg(long, value_parser = parse_clock)]
+        clock: Option<StartTime>,
         /// Device profile (TOML).
         #[arg(short, long, default_value = "profiles/tspu-2022.toml")]
         profile: PathBuf,
@@ -53,4 +62,8 @@ pub enum Format {
     Text,
     /// One JSON object per line.
     Json,
+}
+
+fn parse_clock(s: &str) -> Result<StartTime, String> {
+    s.parse()
 }

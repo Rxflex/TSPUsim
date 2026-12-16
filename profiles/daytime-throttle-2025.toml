@@ -1,0 +1,35 @@
+# Daytime throttling of VPN hosting, from a December 2025 report: an
+# operator slowed flows to hosting in Germany, Finland and the Netherlands
+# during the day, down to about 500 kbit/s, while nights were fine. The
+# exact hours are not reported: 09:00-23:00 Moscow time is a stand-in.
+# 198.51.100.0/24 stands for the hosting networks in the lab.
+
+[profile]
+name = "daytime-throttle-2025"
+description = "Flows to foreign hosting policed to 500 kbit/s from 09:00 to 23:00 Moscow time"
+access = "fixed"
+
+[network]
+local = ["100.64.0.0/10"]
+
+[device]
+utc_offset = "+03:00"
+
+[references.bedolaga]
+title = "Bedolaga Social Club knowledge base: chronology, December 2025"
+url = "https://github.com/Rxflex/BedolagaBD/tree/main/docs/08-%D1%85%D1%80%D0%BE%D0%BD%D0%BE%D0%BB%D0%BE%D0%B3%D0%B8%D1%8F"
+note = "20 Dec 2025: daytime throttling of VPN hosts (DE/FI/NL), nights fine, down to 500 kbit/s"
+
+[[rule]]
+id = "daytime-throttle"
+title = "Daytime throttling of foreign hosting"
+reference = "bedolaga"
+active = ["09:00-23:00"]
+[rule.trigger]
+kind = "destination"
+subnets = ["198.51.100.0/24"]
+[rule.action]
+kind = "throttle"
+rate_bytes = 62500
+burst_bytes = 62500
+hold_secs = 600

@@ -21,4 +21,4 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
       - name: Profiles load
-        run: for p in profiles/*.toml; do cargo run -q --locked -- profile "$p" > /dev/null; done
+        run: for p in profiles/*.toml profiles/base/*.toml; do cargo run -q --locked -- profile "$p" > /dev/null; done

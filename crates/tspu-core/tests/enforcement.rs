@@ -69,9 +69,13 @@ fn rejects_a_rule_citing_an_unknown_reference() {
 
 #[test]
 fn ships_profiles_that_load() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../profiles");
-    for entry in std::fs::read_dir(dir).expect("profiles directory exists") {
-        let path = entry.expect("readable entry").path();
-        tspu_core::Policy::load(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../profiles");
+    for dir in [root.clone(), root.join("base")] {
+        for entry in std::fs::read_dir(dir).expect("profiles directory exists") {
+            let path = entry.expect("readable entry").path();
+            if path.extension().is_some_and(|e| e == "toml") {
+                tspu_core::Policy::load(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            }
+        }
     }
 }

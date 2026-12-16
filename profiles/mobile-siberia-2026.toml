@@ -1,0 +1,24 @@
+# A mobile operator in Siberia, built on the shared mobile base: local time
+# is UTC+7 and whitelist mode runs only part of the day. A May 2026 report
+# has an operator switching the whitelist on "from 11 in the morning" in
+# Siberia; another says whitelists were tightened "but not 24/7". When it
+# goes off is not reported: 01:00 is a stand-in.
+
+[profile]
+name = "mobile-siberia-2026"
+description = "Mobile whitelist from 11:00 to 01:00 local time (UTC+7); SNI blocks all day"
+extends = "base/mobile-2026.toml"
+region = "Siberia (Novosibirsk)"
+
+[device]
+utc_offset = "+07:00"
+
+[references.bedolaga-hours]
+title = "Bedolaga Social Club knowledge base: chronology, May and June 2026"
+url = "https://github.com/Rxflex/BedolagaBD/tree/main/docs/08-%D1%85%D1%80%D0%BE%D0%BD%D0%BE%D0%BB%D0%BE%D0%B3%D0%B8%D1%8F"
+note = "22 May 2026: whitelist switched on from 11:00 in Siberia; 24 June 2026: whitelists tightened, not 24/7"
+
+[[rule]]
+id = "whitelist"
+reference = "bedolaga-hours"
+active = ["11:00-01:00"]

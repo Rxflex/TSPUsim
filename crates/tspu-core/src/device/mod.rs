@@ -6,6 +6,7 @@ mod link;
 
 pub use link::{Link, LinkCommand, LinkPass, LinkState, ScheduledCommand};
 
+use crate::clock::UtcOffset;
 use crate::network::Side;
 use crate::trace::{Event, EventKind};
 use ipnet::IpNet;
@@ -71,6 +72,8 @@ pub struct DeviceSettings {
     pub flap_secs: f64,
     /// Link commands applied at fixed times.
     pub schedule: Vec<ScheduledCommand>,
+    /// Offset of the box's local time from UTC, for rule hours.
+    pub utc_offset: UtcOffset,
     /// Seed of the random choices (rule shares); the same seed and traffic
     /// give the same result.
     pub seed: u64,
@@ -85,6 +88,7 @@ impl Default for DeviceSettings {
             exempt: Vec::new(),
             flap_secs: 3.0,
             schedule: Vec::new(),
+            utc_offset: UtcOffset::MOSCOW,
             seed: 1,
         }
     }

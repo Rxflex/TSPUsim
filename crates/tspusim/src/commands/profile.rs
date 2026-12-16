@@ -5,6 +5,16 @@ use tspu_core::policy::{Action, Condition, DecideOn, Rule, RuleTransport, Trigge
 /// Prints a profile's rules in plain language.
 pub fn describe(p: &Policy) {
     println!("{} — {}\n", p.info.name, p.info.description);
+    let info = &p.info;
+    let tags: Vec<String> =
+        [("operator", &info.operator), ("region", &info.region), ("access", &info.access)]
+            .into_iter()
+            .filter_map(|(k, v)| v.as_ref().map(|v| format!("{k} {v}")))
+            .chain(info.extends.as_ref().map(|b| format!("extends {b}")))
+            .collect();
+    if !tags.is_empty() {
+        println!("{}.\n", tags.join("; "));
+    }
     let i = &p.inspection;
     println!(
         "Inspection: {} payload packets per flow; unknown payload over {} B stops it; remote side {}; remote-opened flows {}; reassembly up to {} B; {} ClientHello decides.",
@@ -62,6 +72,7 @@ fn device(p: &Policy) {
         dev.exempt.len(),
         dev.flap_secs
     );
+    println!("Clock: local time is UTC{}.", dev.utc_offset);
     for step in &dev.schedule {
         let what = match step.command {
             LinkCommand::LinkDown => "link down, then bypass".to_owned(),
@@ -83,6 +94,15 @@ fn scope(rule: &Rule) -> Option<String> {
     if !rule.ports.is_empty() {
         let list: Vec<String> = rule.ports.iter().map(u16::to_string).collect();
         parts.push(format!("remote port {}", list.join(", ")));
+    }
+    if rule.scheduled() {
+        let hours: Vec<String> = rule.active.iter().map(ToString::to_string).collect();
+        let days: Vec<String> = rule.days.iter().map(|d| format!("{d:?}").to_lowercase()).collect();
+        match (hours.is_empty(), days.is_empty()) {
+            (false, true) => parts.push(format!("on {} local time", hours.join(", "))),
+            (true, false) => parts.push(format!("on {}", days.join(", "))),
+            _ => parts.push(format!("on {} local time, {}", hours.join(", "), days.join(", "))),
+        }
     }
     if rule.share < 1.0 {
         let what = if rule.sticky_secs > 0 {

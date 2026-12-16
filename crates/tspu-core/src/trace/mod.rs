@@ -35,6 +35,8 @@ pub enum EventKind {
     Exempt,
     /// A rule matched, but its share left this flow alone.
     Spared,
+    /// A rule went out of its hours and stopped acting on a flow.
+    Lifted,
     /// The link changed state (outage, bypass, fault, filtering).
     Link,
 }

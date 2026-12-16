@@ -9,6 +9,7 @@ use std::fs::File;
 use std::io::BufWriter;
 use std::path::PathBuf;
 use std::time::Duration;
+use tspu_core::clock::StartTime;
 use tspu_core::{Engine, Policy, Released, Verdict};
 
 const SWEEP_EVERY: Duration = Duration::from_secs(1);
@@ -21,6 +22,7 @@ pub struct Analyze {
     pub after: Option<PathBuf>,
     pub policy: Policy,
     pub format: Format,
+    pub clock: Option<StartTime>,
 }
 
 /// Run state: output file, held packets and counters.
@@ -41,12 +43,19 @@ impl Analyze {
             totals: Totals::default(),
         };
         let name = self.policy.info.name.clone();
+        let start = frames.first().map(|f| f.at).unwrap_or_default();
+        let offset = self.policy.device.utc_offset;
+        let mut engine = Engine::new(self.policy);
+        engine.set_clock(self.clock.map_or(start, |c| c.unix(start, offset)));
         run.reporter.start(&RunInfo {
             profile: &name,
-            source: format!("{} frames from {}", frames.len(), self.capture.display()),
+            source: format!(
+                "{} frames from {}, local time {}",
+                frames.len(),
+                self.capture.display(),
+                engine.local_time(Duration::ZERO)
+            ),
         });
-        let start = frames.first().map(|f| f.at).unwrap_or_default();
-        let mut engine = Engine::new(self.policy);
         let mut last_sweep = Duration::ZERO;
         let mut now = Duration::ZERO;
         for frame in &frames {

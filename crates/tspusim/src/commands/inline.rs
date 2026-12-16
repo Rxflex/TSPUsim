@@ -4,7 +4,8 @@ use crate::report::{self, RunInfo, Totals};
 use anyhow::{Context, Result};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
+use tspu_core::clock::StartTime;
 use tspu_core::{Engine, Policy, Released, Verdict};
 
 const SWEEP_EVERY: Duration = Duration::from_secs(1);
@@ -15,6 +16,7 @@ pub struct Inline {
     pub control: Option<PathBuf>,
     pub policy: Policy,
     pub format: Format,
+    pub clock: Option<StartTime>,
 }
 
 impl Inline {
@@ -26,8 +28,15 @@ impl Inline {
         q.set_fail_open(self.queue, false)?;
         let mut reporter = report::for_format(self.format);
         let name = self.policy.info.name.clone();
-        reporter.start(&RunInfo { profile: &name, source: format!("NFQUEUE {}", self.queue) });
+        let offset = self.policy.device.utc_offset;
         let mut engine = Engine::new(self.policy);
+        let wall = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
+        engine.set_clock(self.clock.map_or(wall, |c| c.unix(wall, offset)));
+        let local = engine.local_time(Duration::ZERO);
+        reporter.start(&RunInfo {
+            profile: &name,
+            source: format!("NFQUEUE {}, local time {local}", self.queue),
+        });
         let mut totals = Totals::default();
         let mut last_sweep = Duration::ZERO;
         let start = Instant::now();

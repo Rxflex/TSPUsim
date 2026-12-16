@@ -7,6 +7,7 @@
 //! Behaviour comes from published measurements (see `docs/research/`); each
 //! rule in a profile names the source it reproduces.
 
+pub mod clock;
 pub mod conntrack;
 pub mod device;
 pub mod enforce;
