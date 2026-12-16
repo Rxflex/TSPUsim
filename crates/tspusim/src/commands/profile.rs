@@ -1,6 +1,6 @@
 use tspu_core::Policy;
 use tspu_core::device::{LinkCommand, Overload, Sees};
-use tspu_core::policy::{Action, Condition, DecideOn, Rule, RuleTransport, Trigger};
+use tspu_core::policy::{Action, BanSpec, Condition, DecideOn, Rule, RuleTransport, Trigger};
 
 /// Prints a profile's rules in plain language.
 pub fn describe(p: &Policy) {
@@ -37,6 +37,9 @@ pub fn describe(p: &Policy) {
         println!("  then:    {}", action(&rule.action));
         if let Some(scope) = scope(rule) {
             println!("  scope:   {scope}");
+        }
+        if let Some(spec) = &rule.ban {
+            println!("  ban:     {}", ban(spec));
         }
         if let Some(r) = rule.reference.as_deref().and_then(|k| p.references.get(k)) {
             println!("  source:  {} <{}>", r.title, r.url);
@@ -82,6 +85,26 @@ fn device(p: &Policy) {
         println!("  at {} s: {what}", step.at_secs);
     }
     println!();
+}
+
+fn ban(b: &BanSpec) -> String {
+    let mut parts = vec![format!(
+        "remote /{} (IPv6 /{}) for {} s, {} s after the trigger",
+        b.prefix_v4, b.prefix_v6, b.secs, b.after_secs
+    )];
+    match b.transport {
+        Some(RuleTransport::Tcp) => parts.push("TCP only".to_owned()),
+        Some(RuleTransport::Udp) => parts.push("UDP only".to_owned()),
+        None => {}
+    }
+    if b.allow_icmp {
+        parts.push("pings pass".to_owned());
+    }
+    if b.widen_after > 0 {
+        parts
+            .push(format!("/{} (IPv6 /{}) once {} inside are banned", b.widen_v4, b.widen_v6, b.widen_after));
+    }
+    parts.join("; ")
 }
 
 fn scope(rule: &Rule) -> Option<String> {

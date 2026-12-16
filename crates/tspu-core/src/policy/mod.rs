@@ -1,11 +1,13 @@
 //! Device profiles: the network layout, inspection limits, timeouts and the
 //! behaviours (rules) a modelled TSPU applies.
 
+mod ban;
 mod domain;
 mod inherit;
 mod rule;
 mod settings;
 
+pub use ban::BanSpec;
 pub use domain::{DomainSet, MatchMode};
 pub use rule::{Action, Condition, Direction, Rule, RuleTransport, Trigger};
 pub use settings::{ConntrackTimeouts, DecideOn, InspectionSettings};
@@ -203,6 +205,9 @@ impl Policy {
             }
             if !seen.insert(rule.id.clone()) {
                 return Err(PolicyError::Invalid(format!("duplicate rule id `{}`", rule.id)));
+            }
+            if let Some(problem) = rule.ban.as_ref().and_then(BanSpec::problem) {
+                return Err(PolicyError::Invalid(format!("rule `{}`: {problem}", rule.id)));
             }
             if let Some(key) = &rule.reference
                 && !self.references.contains_key(key)

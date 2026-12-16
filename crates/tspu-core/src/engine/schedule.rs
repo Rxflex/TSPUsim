@@ -21,7 +21,7 @@ pub(super) fn lift(
     events: &mut Vec<Event>,
 ) {
     let off = |id: &str| policy.rules.iter().any(|r| r.id == id && r.scheduled() && !r.active_at(local));
-    for e in flow.enforcements.extract_if(.., |e| off(&e.rule)) {
+    for e in flow.enforcements.extract_if(.., |e| !e.ban && off(&e.rule)) {
         events.push(
             Event::new(
                 now,

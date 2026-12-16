@@ -15,6 +15,8 @@ pub(super) struct Enforcement {
     pub announced: Vec<Treatment>,
     /// True until the enforcer has seen the packet that fired the rule.
     pub fresh: bool,
+    /// True for the block of a banned remote address.
+    pub ban: bool,
 }
 
 impl Enforcement {
@@ -60,6 +62,8 @@ pub(super) struct Flow {
     pub meter: super::shaping::Meter,
     /// Last DPI observation, to avoid repeating it for every packet.
     pub last_note: Option<String>,
+    /// Rule that fired with a ban, waiting to put the remote on the list.
+    pub ban_due: Option<String>,
 }
 
 impl Flow {

@@ -37,6 +37,8 @@ pub enum EventKind {
     Spared,
     /// A rule went out of its hours and stopped acting on a flow.
     Lifted,
+    /// An address went on the ban list, or came off it.
+    Banned,
     /// The link changed state (outage, bypass, fault, filtering).
     Link,
 }

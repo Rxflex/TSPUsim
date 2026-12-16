@@ -138,7 +138,7 @@ function stat(label, value, tone = "") {
 }
 
 function kindVariant(kind) {
-  if (["triggered", "enforced", "fragment-dropped", "overload"].includes(kind)) return "destructive";
+  if (["triggered", "enforced", "banned", "fragment-dropped", "overload"].includes(kind)) return "destructive";
   if (["observed", "inspection-stopped", "spared", "role-confused"].includes(kind)) return "secondary";
   return "outline";
 }

@@ -1,3 +1,4 @@
+use super::ban::BanSpec;
 use super::domain::DomainSet;
 use crate::clock::{LocalTime, Weekday, Window};
 use ipnet::IpNet;
@@ -43,6 +44,9 @@ pub struct Rule {
     /// empty means every day.
     #[serde(default)]
     pub days: Vec<Weekday>,
+    /// Also put the remote address on the device's ban list.
+    #[serde(default)]
+    pub ban: Option<BanSpec>,
 }
 
 impl Rule {

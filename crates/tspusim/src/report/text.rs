@@ -57,5 +57,6 @@ fn kind(k: EventKind) -> &'static str {
         EventKind::Link => "LINK",
         EventKind::Spared => "spared",
         EventKind::Lifted => "lifted",
+        EventKind::Banned => "BANNED",
     }
 }

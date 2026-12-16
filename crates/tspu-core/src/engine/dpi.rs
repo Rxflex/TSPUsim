@@ -99,11 +99,15 @@ pub(super) fn install(
     let text = format!("{title}: {}; {}", hit.matched, narrate::action(action));
     events.push(Event::new(now, &flow.label, EventKind::Triggered, text).with_rule(id, cite));
     flow.fired = Some(id.clone());
+    if hit.rule.ban.is_some() {
+        flow.ban_due = Some(id.clone());
+    }
     flow.enforcements.push(Enforcement {
         rule: id.clone(),
         enforcer: enforce::for_action(action, now),
         last_seen: now,
         announced: Vec::new(),
         fresh: true,
+        ban: false,
     });
 }
