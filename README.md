@@ -58,6 +58,8 @@ without a Russian connection.
   operator or region profiles extend a shared base.
 - **Upload shaping:** a rule can fire on a rate held for minutes and police
   one direction only.
+- **Public stand:** a WireGuard server puts the model on other people's
+  traffic; each of them watches their own flows on a live web page.
 - **Editable profiles:** devices are TOML files; thirteen ship, from the 2021
   throttler to 2026 mobile whitelists and overloaded nodes.
 
@@ -103,6 +105,19 @@ sudo lab/lab.sh down
 
 The lab guide, with the results of each probe, is in [docs/lab.md](docs/lab.md).
 
+### Public stand
+
+```bash
+sudo stand/stand.sh up --wan eth0 --endpoint stand.example.org
+sudo stand/stand.sh add alice > alice.conf     # WireGuard config for a peer
+sudo stand/stand.sh run profiles/community-2026.toml
+```
+
+Peers browse through the tunnel and open `http://100.64.1.1:8080/` to see
+what the box did with their own flows. See [docs/stand.md](docs/stand.md).
+
+<p align="center"><img src="docs/assets/stand.png" alt="The stand's web view" width="720"></p>
+
 ## Configuration
 
 Behaviour lives in profiles, not environment variables:
@@ -135,6 +150,7 @@ crates/
 └── tspusim/        # the CLI: capture replay, NFQUEUE inline mode, reports
 profiles/           # device profiles (TOML)
 lab/                # namespace lab, test server, bypass and detection probes
+stand/              # public stand: WireGuard server around the inline model
 examples/           # a sample capture from the lab
 docs/               # architecture, profiles, lab, research, ADRs
 ```
@@ -143,6 +159,7 @@ docs/               # architecture, profiles, lab, research, ADRs
 
 - [Getting started](docs/getting-started.md)
 - [The lab](docs/lab.md)
+- [Public stand](docs/stand.md)
 - [Profiles](docs/configuration.md)
 - [Architecture](docs/architecture.md)
 - [TSPU as a device](docs/research/tspu-device.md)

@@ -6,6 +6,7 @@
 |---|---|
 | [getting-started.md](getting-started.md) | build, test, analyse a capture |
 | [lab.md](lab.md) | the namespace lab and bypass probes |
+| [stand.md](stand.md) | the public stand: WireGuard peers and the web view |
 | [configuration.md](configuration.md) | profile format, triggers, actions |
 | [architecture.md](architecture.md) | crates, modules, packet path |
 | [research/tspu-device.md](research/tspu-device.md) | the box itself: ownership, placement, bypass, control, fingerprints |

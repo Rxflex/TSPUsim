@@ -94,6 +94,9 @@ For every packet `Engine::process(bytes, time)`:
 | `engine` | `Engine`, flows, rule matching, narration |
 | `trace` | `Event`, `EventKind` |
 
+The CLI's `stand` module serves the public stand's web view (`tiny_http`): it
+fans the event stream out to the terminal and to per-address subscribers.
+
 New behaviour usually means a new `Trigger` or `Action` variant, a reader in
 `inspect` or an `Enforcer`, plus a profile that uses it and the source in
 `docs/research/`.

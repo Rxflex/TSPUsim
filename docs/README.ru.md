@@ -6,6 +6,7 @@
 |---|---|
 | [getting-started.md](getting-started.md) | сборка, тесты, разбор дампа трафика |
 | [lab.md](lab.md) | стенд на сетевых неймспейсах и проверка способов обхода |
+| [stand.md](stand.md) | публичный стенд: подключение по WireGuard и веб-страница событий |
 | [configuration.md](configuration.md) | формат профилей, триггеры, действия |
 | [architecture.md](architecture.md) | крейты, модули, путь пакета |
 | [research/tspu-device.md](research/tspu-device.md) | сама коробка: владелец, место в сети, байпас, управление, признаки |

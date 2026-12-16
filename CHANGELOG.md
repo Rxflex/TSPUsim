@@ -26,6 +26,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - JA3 and JA4 fingerprints of every ClientHello over TCP or QUIC, shown in
   the event stream and checked against Wireshark; the `tls-fingerprint`
   trigger matches them, exactly or by prefix.
+- Public stand: `tspusim inline --web ADDR` serves a page and a
+  server-sent event stream in which each visitor sees only flows of their
+  own address; `stand/stand.sh` runs a WireGuard server whose peers'
+  traffic passes the model before NAT (`up`, `add`, `remove`, `list`,
+  `run`, `down`), with outgoing mail and peer-to-peer traffic blocked.
 - Hours and regions: `active` hours and `days` on any rule, checked
   against the box's local time (`[device] utc_offset`); a rule whose hours
   end lifts its blocks, an address rule whose hours begin catches running
