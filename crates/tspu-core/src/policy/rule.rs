@@ -52,6 +52,13 @@ pub enum Trigger {
         #[serde(flatten)]
         domains: DomainSet,
     },
+    /// Server name in the ClientHello of a decrypted QUIC v1 Initial
+    /// (Heitmann et al., FOCI 2026).
+    QuicSni {
+        /// Domains that trigger.
+        #[serde(flatten)]
+        domains: DomainSet,
+    },
     /// The plaintext QUIC version 1 fingerprint (IMC 2022, §5.2).
     QuicV1 {
         /// Destination UDP port.

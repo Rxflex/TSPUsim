@@ -171,7 +171,7 @@ impl Policy {
                 )));
             }
             match &mut rule.trigger {
-                Trigger::Sni { domains } | Trigger::HttpHost { domains } => {
+                Trigger::Sni { domains } | Trigger::HttpHost { domains } | Trigger::QuicSni { domains } => {
                     *domains = domains.clone().normalized();
                     if domains.is_empty() {
                         return Err(PolicyError::Invalid(format!("rule `{}` has no domains", rule.id)));

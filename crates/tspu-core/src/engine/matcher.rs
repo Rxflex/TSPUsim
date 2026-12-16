@@ -23,8 +23,12 @@ pub(super) fn dpi_rule<'p>(
             (Trigger::HttpHost { domains }, Finding::HttpRequest { host: Some(host) }) => {
                 domains.find(host).map(|p| format!("Host `{host}` matches `{p}`"))
             }
-            (Trigger::QuicV1 { port, min_len }, Finding::QuicV1 { len }) => {
-                (packet.dst_port() == Some(*port) && *len >= *min_len)
+            (Trigger::QuicSni { domains }, Finding::QuicInitial { sni: Some(host), .. }) => {
+                domains.find(host).map(|p| format!("QUIC Initial SNI `{host}` matches `{p}`"))
+            }
+            (Trigger::QuicV1 { port, min_len }, f) => {
+                let len = f.quic_len()?;
+                (packet.dst_port() == Some(*port) && len >= *min_len)
                     .then(|| format!("QUIC v1 packet of {len} bytes to UDP/{port} (threshold {min_len})"))
             }
             _ => None,

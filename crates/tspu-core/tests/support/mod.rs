@@ -1,6 +1,8 @@
 //! Packet builders shared by the integration tests.
 #![allow(dead_code)]
 
+pub mod quic;
+
 use etherparse::PacketBuilder;
 use std::time::Duration;
 use tspu_core::{Engine, Policy, Verdict};

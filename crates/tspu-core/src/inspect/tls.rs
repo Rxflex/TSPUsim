@@ -41,7 +41,7 @@ pub(super) fn classify(payload: &[u8]) -> Option<Finding> {
     })
 }
 
-fn client_hello_sni(record: &[u8]) -> Result<Option<String>, &'static str> {
+pub(super) fn client_hello_sni(record: &[u8]) -> Result<Option<String>, &'static str> {
     const MALFORMED: &str = "malformed ClientHello";
     let mut r = Reader::new(record);
     if r.u8() != Some(HANDSHAKE_CLIENT_HELLO) {

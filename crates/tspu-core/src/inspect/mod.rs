@@ -6,6 +6,7 @@ mod quic;
 mod tls;
 
 pub use budget::{InspectionBudget, StopReason};
+pub use quic::CryptoStream;
 
 use serde::Serialize;
 
@@ -37,10 +38,28 @@ pub enum Finding {
         /// Value of the `Host` header, if present.
         host: Option<String>,
     },
-    /// A QUIC long-header packet with version 1 in plaintext.
+    /// A QUIC long-header packet with version 1 in plaintext, not a
+    /// readable client Initial.
     QuicV1 {
         /// UDP payload size.
         len: usize,
+    },
+    /// A decrypted QUIC v1 client Initial with a complete ClientHello.
+    QuicInitial {
+        /// UDP payload size.
+        len: usize,
+        /// Server name from the SNI extension, if present.
+        sni: Option<String>,
+    },
+    /// A decrypted QUIC v1 client Initial whose ClientHello continues in
+    /// later Initial packets.
+    QuicPartial {
+        /// UDP payload size.
+        len: usize,
+        /// ClientHello bytes in hand.
+        have: usize,
+        /// ClientHello bytes needed.
+        need: usize,
     },
     /// Nothing the DPI understands.
     Unknown {
@@ -54,13 +73,31 @@ impl Finding {
     pub fn is_recognised(&self) -> bool {
         !matches!(self, Self::Unknown { .. })
     }
+
+    /// UDP payload size, for any QUIC v1 finding.
+    pub fn quic_len(&self) -> Option<usize> {
+        match self {
+            Self::QuicV1 { len } | Self::QuicInitial { len, .. } | Self::QuicPartial { len, .. } => {
+                Some(*len)
+            }
+            _ => None,
+        }
+    }
+
+    /// True for a complete ClientHello, over TCP or QUIC.
+    pub fn is_client_hello(&self) -> bool {
+        matches!(self, Self::TlsClientHello { .. } | Self::QuicInitial { .. })
+    }
 }
 
-/// Classifies a transport payload. `udp` selects the datagram parsers.
-pub fn classify(payload: &[u8], udp: bool) -> Finding {
-    if udp {
-        return quic::classify(payload).unwrap_or(Finding::Unknown { len: payload.len() });
-    }
+/// Classifies a UDP payload. QUIC CRYPTO data goes into `stream`, which
+/// may hold data from earlier packets of the flow.
+pub fn classify_datagram(payload: &[u8], stream: &mut CryptoStream) -> Finding {
+    quic::classify(payload, stream).unwrap_or(Finding::Unknown { len: payload.len() })
+}
+
+/// Classifies a TCP payload.
+pub fn classify_stream(payload: &[u8]) -> Finding {
     tls::classify(payload)
         .or_else(|| http::classify(payload))
         .unwrap_or(Finding::Unknown { len: payload.len() })

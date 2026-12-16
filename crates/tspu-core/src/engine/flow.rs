@@ -1,5 +1,6 @@
 use crate::conntrack::{ConnState, Connection};
 use crate::enforce::{Enforcer, Treatment};
+use crate::inspect::CryptoStream;
 use crate::inspect::{InspectionBudget, StopReason};
 use crate::network::Side;
 use serde::Serialize;
@@ -51,6 +52,8 @@ pub(super) struct Flow {
     pub fired: Option<String>,
     /// Local payload kept to complete a TLS record across segments.
     pub reassembly: Vec<u8>,
+    /// CRYPTO data of QUIC Initials waiting for the rest of a ClientHello.
+    pub crypto: CryptoStream,
     /// Last DPI observation, to avoid repeating it for every packet.
     pub last_note: Option<String>,
 }

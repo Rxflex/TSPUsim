@@ -73,6 +73,7 @@ fn device(p: &Policy) {
 fn trigger(t: &Trigger, when: Condition) -> String {
     let base = match t {
         Trigger::Sni { .. } => "a TLS ClientHello carries a listed SNI".to_owned(),
+        Trigger::QuicSni { .. } => "a decrypted QUIC v1 Initial carries a listed SNI".to_owned(),
         Trigger::HttpHost { .. } => "an HTTP request carries a listed Host".to_owned(),
         Trigger::QuicV1 { port, min_len } => {
             format!("a QUIC v1 packet of at least {min_len} B goes to UDP/{port}")

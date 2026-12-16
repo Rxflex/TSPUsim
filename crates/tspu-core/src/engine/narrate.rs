@@ -14,7 +14,18 @@ pub(super) fn finding(f: &Finding) -> Option<String> {
         Finding::TlsOther { reason } => format!("TLS record, no SNI read: {reason}"),
         Finding::HttpRequest { host: Some(h) } => format!("HTTP request, Host `{h}`"),
         Finding::HttpRequest { host: None } => "HTTP request without Host".into(),
-        Finding::QuicV1 { len } => format!("QUIC v1 long header, {len} bytes"),
+        Finding::QuicV1 { len } => format!("QUIC v1 long header, {len} bytes, not a readable Initial"),
+        Finding::QuicInitial { len, sni: Some(h) } => {
+            format!("QUIC v1 Initial of {len} bytes, decrypted: SNI `{h}`")
+        }
+        Finding::QuicInitial { len, sni: None } => {
+            format!("QUIC v1 Initial of {len} bytes, decrypted: no SNI")
+        }
+        Finding::QuicPartial { have, need, .. } => {
+            format!(
+                "QUIC v1 Initial, decrypted: {have} of {need} ClientHello bytes, the rest is in later packets"
+            )
+        }
         Finding::Unknown { .. } => return None,
     })
 }
@@ -23,7 +34,10 @@ pub(super) fn observed_label(f: &Finding) -> Option<String> {
     match f {
         Finding::TlsClientHello { sni: Some(h) } => Some(format!("TLS SNI {h}")),
         Finding::HttpRequest { host: Some(h) } => Some(format!("HTTP Host {h}")),
-        Finding::QuicV1 { .. } => Some("QUIC v1".into()),
+        Finding::QuicInitial { sni: Some(h), .. } => Some(format!("QUIC SNI {h}")),
+        Finding::QuicV1 { .. } | Finding::QuicInitial { .. } | Finding::QuicPartial { .. } => {
+            Some("QUIC v1".into())
+        }
         _ => None,
     }
 }

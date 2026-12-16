@@ -45,7 +45,7 @@ pub(super) fn inspect(
         install(policy, flow, &hit, now, events);
         return;
     }
-    if s.decide_on == DecideOn::FirstHello && matches!(finding, Finding::TlsClientHello { .. }) {
+    if s.decide_on == DecideOn::FirstHello && finding.is_client_hello() {
         flow.budget.stop(StopReason::Decided);
         events.push(Event::new(
             now,
@@ -60,14 +60,19 @@ pub(super) fn inspect(
     }
 }
 
-/// Classifies the payload, joined with earlier segments while a TLS record
-/// is incomplete and the profile reassembles records of that size.
+/// Classifies the payload, joined with earlier segments (or earlier QUIC
+/// Initials) while a ClientHello is incomplete and the profile reassembles
+/// hellos of that size.
 fn classify(flow: &mut Flow, p: &Packet<'_>, limit: usize) -> Finding {
     if matches!(p.transport, Transport::Udp { .. }) {
-        return inspect::classify(p.payload, true);
+        let finding = inspect::classify_datagram(p.payload, &mut flow.crypto);
+        if !matches!(finding, Finding::QuicPartial { need, .. } if need <= limit) {
+            flow.crypto.clear();
+        }
+        return finding;
     }
     flow.reassembly.extend_from_slice(p.payload);
-    let finding = inspect::classify(&flow.reassembly, false);
+    let finding = inspect::classify_stream(&flow.reassembly);
     if !matches!(finding, Finding::TlsPartial { need, .. } if need <= limit) {
         flow.reassembly.clear();
     }

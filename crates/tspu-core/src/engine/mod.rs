@@ -13,7 +13,7 @@ use crate::conntrack::{ConnState, Connection};
 use crate::device::{Link, Load, Sees};
 use crate::enforce::{PacketContext, Treatment};
 use crate::fragment::{FragmentCache, Released};
-use crate::inspect::InspectionBudget;
+use crate::inspect::{CryptoStream, InspectionBudget};
 use crate::network::Side;
 use crate::packet::{self, FlowKey, Packet, Transport};
 use crate::policy::Policy;
@@ -218,6 +218,7 @@ impl Engine {
             observed: None,
             fired: None,
             reassembly: Vec::new(),
+            crypto: CryptoStream::default(),
             last_note: None,
         };
         let remote = if sender == Side::Local { to } else { from };
