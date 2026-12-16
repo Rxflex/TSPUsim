@@ -1,6 +1,7 @@
 use super::control::Control;
 use crate::cli::Format;
 use crate::report::{self, RunInfo, Totals};
+use crate::stand;
 use anyhow::{Context, Result};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -14,6 +15,7 @@ const SWEEP_EVERY: Duration = Duration::from_secs(1);
 pub struct Inline {
     pub queue: u16,
     pub control: Option<PathBuf>,
+    pub web: Option<std::net::SocketAddr>,
     pub policy: Policy,
     pub format: Format,
     pub clock: Option<StartTime>,
@@ -27,6 +29,11 @@ impl Inline {
         q.set_recv_gso(self.queue, false)?;
         q.set_fail_open(self.queue, false)?;
         let mut reporter = report::for_format(self.format);
+        if let Some(addr) = self.web {
+            let hub = stand::serve(addr, &self.policy)?;
+            eprintln!("stand: web view on http://{addr}/");
+            reporter = Box::new(stand::Fanout { inner: reporter, hub });
+        }
         let name = self.policy.info.name.clone();
         let offset = self.policy.device.utc_offset;
         let mut engine = Engine::new(self.policy);

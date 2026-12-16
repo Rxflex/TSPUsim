@@ -20,8 +20,8 @@ pub fn run(command: Command) -> Result<()> {
             analyze::Analyze { capture, after, policy: load(&profile)?, format, clock }.run()
         }
         #[cfg(target_os = "linux")]
-        Command::Inline { queue, control, profile, format, clock } => {
-            inline::Inline { queue, control, policy: load(&profile)?, format, clock }.run()
+        Command::Inline { queue, control, web, profile, format, clock } => {
+            inline::Inline { queue, control, web, policy: load(&profile)?, format, clock }.run()
         }
         #[cfg(not(target_os = "linux"))]
         Command::Inline { .. } => anyhow::bail!("inline mode needs Linux NFQUEUE"),

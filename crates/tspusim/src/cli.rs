@@ -38,6 +38,10 @@ pub enum Command {
         /// Unix socket that takes link commands: link-down, restore, degrade LOSS.
         #[arg(long)]
         control: Option<PathBuf>,
+        /// Serve the stand's web view here, e.g. 100.64.1.1:8080: a page and a
+        /// live event stream in which each visitor sees only their own flows.
+        #[arg(long, value_name = "ADDR")]
+        web: Option<std::net::SocketAddr>,
         /// Pretend the box's local clock showed this at the start, e.g. `23:58`
         /// or `sat 23:58`, to see rules with hours switch.
         #[arg(long, value_parser = parse_clock)]

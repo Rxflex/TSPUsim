@@ -4,6 +4,8 @@ mod capture;
 mod cli;
 mod commands;
 mod report;
+#[cfg(target_os = "linux")]
+mod stand;
 
 use clap::Parser;
 use std::process::ExitCode;
