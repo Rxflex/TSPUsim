@@ -20,6 +20,10 @@ pub enum Protocol {
     /// describe the rules the GFW exempts by; net4people/bbs#363 reports
     /// the same bypasses against the TSPU.
     FullyEncrypted,
+    /// A TLS handshake record from the client whose message is not a
+    /// `ClientHello`: random bytes behind a TLS header. Measured in December
+    /// 2026: always dropped, while TLS application data passes.
+    BadHandshake,
 }
 
 impl fmt::Display for Protocol {
@@ -28,6 +32,7 @@ impl fmt::Display for Protocol {
             Self::Wireguard => "WireGuard",
             Self::Openvpn => "OpenVPN",
             Self::FullyEncrypted => "fully encrypted",
+            Self::BadHandshake => "broken TLS handshake",
         })
     }
 }
@@ -54,9 +59,11 @@ pub(super) fn stream(payload: &[u8]) -> Option<Protocol> {
         .then_some(Protocol::Openvpn)
 }
 
-/// True when a payload passes none of the exemptions of Wu et al.: its
-/// bits are about half set, it does not start with six printable bytes,
-/// is not mostly printable and has no run of more than 20 printable bytes.
+/// True when a payload passes none of the exemptions of Wu et al. that the
+/// TSPU was measured to apply: its bits are about half set, it is not mostly
+/// printable and has no run of more than 20 printable bytes. The GFW's
+/// six-printable-bytes exemption does not hold for the TSPU (measured in
+/// December 2026); real protocol prefixes pass because they are parsed.
 pub fn looks_random(payload: &[u8]) -> bool {
     if payload.is_empty() {
         return false;
@@ -67,10 +74,7 @@ pub fn looks_random(payload: &[u8]) -> bool {
     let per_byte = f64::from(bits) / payload.len() as f64;
     let count = payload.iter().filter(|b| printable(b)).count();
     let longest = payload.split(|b| !printable(b)).map(<[u8]>::len).max().unwrap_or(0);
-    (3.4..=4.6).contains(&per_byte)
-        && !(payload.len() >= 6 && payload[..6].iter().all(printable))
-        && count * 2 <= payload.len()
-        && longest <= 20
+    (3.4..=4.6).contains(&per_byte) && count * 2 <= payload.len() && longest <= 20
 }
 
 fn openvpn_reset(packet: &[u8]) -> bool {
@@ -120,9 +124,9 @@ mod tests {
             })
             .collect();
         assert!(looks_random(&noise));
-        let mut post = b"POST /".to_vec();
-        post.extend(&noise);
-        assert!(!looks_random(&post), "six printable bytes exempt it");
+        let mut text = noise.clone();
+        text.extend(b"a printable run of more than twenty bytes");
+        assert!(!looks_random(&text), "a long printable run exempts it");
         assert!(!looks_random(&[0u8; 400]), "zeros have too few set bits");
     }
 }

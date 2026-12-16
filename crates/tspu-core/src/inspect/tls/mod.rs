@@ -8,9 +8,10 @@
 mod hello;
 
 pub use hello::ClientHello;
+use hello::HANDSHAKE_CLIENT_HELLO;
 
-use super::Finding;
 use super::fingerprint::Fingerprint;
+use super::{Finding, Protocol};
 
 const RECORD_HANDSHAKE: u8 = 0x16;
 
@@ -38,6 +39,9 @@ pub(super) fn classify(payload: &[u8]) -> Option<Finding> {
     let Some(record) = r.take(record_len) else {
         return Some(Finding::TlsPartial { have: payload.len(), need: record_len + 5 });
     };
+    if record.first().is_some_and(|&t| t != HANDSHAKE_CLIENT_HELLO) {
+        return Some(Finding::Protocol { protocol: Protocol::BadHandshake, len: payload.len() });
+    }
     Some(match ClientHello::parse(record) {
         Ok(hello) => Finding::TlsClientHello { fingerprint: Fingerprint::of(&hello, false), sni: hello.sni },
         Err(reason) => Finding::TlsOther { reason },

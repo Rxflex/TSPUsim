@@ -86,6 +86,11 @@ pub(super) fn action(a: &Action) -> String {
         Action::Drop { hold_secs } => {
             format!("every packet of the flow drops, this one too; forgotten after {hold_secs} s idle")
         }
+        Action::DropPayload { hold_secs } => {
+            format!(
+                "packets with data drop, the handshake still completes; forgotten after {hold_secs} s idle"
+            )
+        }
         Action::Throttle { direction, rate_bytes, hold_secs, .. } => {
             let way = match direction {
                 Direction::Upload => "on upload (downloads untouched)",

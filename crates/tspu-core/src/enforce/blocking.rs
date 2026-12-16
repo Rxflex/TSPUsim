@@ -84,6 +84,34 @@ impl Enforcer for DropAll {
     }
 }
 
+/// Packets with payload drop, bare TCP control packets pass, so the
+/// handshake completes and nothing else does.
+#[derive(Debug)]
+pub struct DropPayload {
+    hold: Duration,
+}
+
+impl DropPayload {
+    /// Builds the enforcer.
+    pub fn new(hold_secs: u64) -> Self {
+        Self { hold: Duration::from_secs(hold_secs) }
+    }
+}
+
+impl Enforcer for DropPayload {
+    fn apply(&mut self, p: &PacketContext) -> Treatment {
+        if p.payload_len > 0 { Treatment::Drop } else { Treatment::Pass }
+    }
+
+    fn hold(&self) -> Option<Duration> {
+        Some(self.hold)
+    }
+
+    fn covers_trigger(&self) -> bool {
+        true
+    }
+}
+
 /// IP blocking (IMC 2022, §5.2): local packets to the address drop, unless
 /// the address opened the TCP connection, in which case local replies
 /// become RST/ACK. ICMP drops unless allowed.

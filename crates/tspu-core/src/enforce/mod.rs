@@ -3,7 +3,7 @@
 mod blocking;
 mod rate;
 
-pub use blocking::{AddressBlock, DropAfter, DropAll, RstResponses};
+pub use blocking::{AddressBlock, DropAfter, DropAll, DropPayload, RstResponses};
 pub use rate::{FreezeAfter, Throttle};
 
 use crate::network::Side;
@@ -64,6 +64,7 @@ pub fn for_action(action: &Action, now: Duration) -> Box<dyn Enforcer> {
         Action::RstResponse { hold_secs } => Box::new(RstResponses::new(hold_secs)),
         Action::DropAfter { packets, hold_secs } => Box::new(DropAfter::new(packets, hold_secs)),
         Action::Drop { hold_secs } => Box::new(DropAll::new(hold_secs)),
+        Action::DropPayload { hold_secs } => Box::new(DropPayload::new(hold_secs)),
         Action::Throttle { direction, rate_bytes, burst_bytes, hold_secs } => {
             Box::new(Throttle::new(direction, rate_bytes, burst_bytes, hold_secs, now))
         }

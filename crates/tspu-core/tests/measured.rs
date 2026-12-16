@@ -1,0 +1,90 @@
+//! Behaviour calibrated on the December 2026 datacenter measurements
+//! (docs/research/measurements-2026-12.md).
+
+mod support;
+
+use support::{at, client_hello, engine, handshake, tcp};
+use tspu_core::{Engine, EventKind, Verdict};
+
+const MEASURED: &str = include_str!("../../../profiles/datacenter-2026.toml");
+
+const RULES: &str = r#"
+[profile]
+name = "t"
+[network]
+local = ["100.64.0.0/10"]
+[[rule]]
+id = "bad-handshake"
+title = "broken handshake"
+[rule.trigger]
+kind = "protocol"
+protocols = ["bad-handshake", "fully-encrypted"]
+min_len = 100
+[rule.action]
+kind = "drop"
+hold_secs = 60
+[[rule]]
+id = "data-ban"
+title = "no data"
+[rule.trigger]
+kind = "destination"
+subnets = ["198.51.100.7/32"]
+ports = [22]
+[rule.action]
+kind = "drop-payload"
+hold_secs = 60
+"#;
+
+fn noise(len: usize) -> Vec<u8> {
+    let mut state = 0x9e37_79b9_u32;
+    (0..len)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            state.to_be_bytes()[0]
+        })
+        .collect()
+}
+
+fn first_payload(profile: &str, prefix: &[u8], port: u16) -> Verdict {
+    let mut e = engine(profile);
+    handshake(&mut e, port);
+    let mut payload = prefix.to_vec();
+    payload.extend(noise(400));
+    e.process(&tcp(true, "A", &payload, port), at(1)).verdict
+}
+
+fn triggered(e: &mut Engine, raw: &[u8]) -> bool {
+    e.process(raw, at(1)).events.iter().any(|ev| ev.kind == EventKind::Triggered)
+}
+
+#[test]
+fn a_handshake_header_over_garbage_drops_and_application_data_passes() {
+    assert_eq!(first_payload(RULES, &[0x16, 3, 1, 1, 0x90], 80), Verdict::Drop);
+    assert_eq!(first_payload(RULES, &[0x17, 3, 3, 1, 0x90], 80), Verdict::Accept);
+}
+
+#[test]
+fn a_short_printable_prefix_does_not_exempt_random_bytes_but_a_request_line_does() {
+    assert_eq!(first_payload(RULES, b"abcdef", 80), Verdict::Drop);
+    assert_eq!(first_payload(RULES, b"GET / HTTP/1.1\r\n", 80), Verdict::Accept);
+}
+
+#[test]
+fn a_data_ban_lets_the_handshake_through_and_drops_the_data() {
+    let mut e = engine(RULES);
+    handshake(&mut e, 22);
+    assert_eq!(e.process(&tcp(true, "A", b"SSH-2.0-OpenSSH_9.9\r\n", 22), at(1)).verdict, Verdict::Drop);
+    assert_eq!(e.process(&tcp(true, "A", &[], 22), at(2)).verdict, Verdict::Accept, "bare ACKs pass");
+}
+
+#[test]
+fn the_measured_profile_drops_listed_names_by_suffix_only() {
+    let mut e = engine(MEASURED);
+    handshake(&mut e, 443);
+    assert!(triggered(&mut e, &tcp(true, "A", &client_hello("api.twitter.com"), 443)));
+    let mut e = engine(MEASURED);
+    handshake(&mut e, 443);
+    assert!(!triggered(&mut e, &tcp(true, "A", &client_hello("wwwtwitter.com"), 443)));
+}

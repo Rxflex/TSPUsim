@@ -192,6 +192,9 @@ fn action(a: &Action) -> String {
             format!("{packets} packets pass, then all drop ({hold_secs} s)")
         }
         Action::Drop { hold_secs } => format!("all packets drop ({hold_secs} s)"),
+        Action::DropPayload { hold_secs } => {
+            format!("packets with data drop, handshake passes ({hold_secs} s)")
+        }
         Action::Throttle { direction, rate_bytes, .. } => {
             format!("policed to {rate_bytes} B/s ({})", format!("{direction:?}").to_lowercase())
         }

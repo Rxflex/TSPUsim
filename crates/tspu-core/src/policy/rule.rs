@@ -168,6 +168,13 @@ pub enum Action {
         #[serde(default)]
         packets: Option<u64>,
     },
+    /// The TCP handshake passes, every packet that carries payload drops, in
+    /// both directions. Measured in December 2026 towards a banned hosting
+    /// address: TCP connects, no data gets through on any port.
+    DropPayload {
+        /// Idle seconds before the device forgets the block.
+        hold_secs: u64,
+    },
     /// IP blocking: local packets towards the address are dropped; local
     /// replies to a connection the address opened become RST/ACK.
     BlockAddress {

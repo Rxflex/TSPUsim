@@ -2,7 +2,7 @@
 
 use super::Reader;
 
-const HANDSHAKE_CLIENT_HELLO: u8 = 0x01;
+pub(super) const HANDSHAKE_CLIENT_HELLO: u8 = 0x01;
 const MALFORMED: &str = "malformed ClientHello";
 
 const EXT_SERVER_NAME: u16 = 0x0000;
