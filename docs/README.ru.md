@@ -6,6 +6,7 @@
 |---|---|
 | [getting-started.md](getting-started.md) | сборка, тесты, разбор дампа трафика |
 | [lab.md](lab.md) | стенд на сетевых неймспейсах и проверка способов обхода |
+| [playground.md](playground.md) | песочница в браузере: собрать ClientHello или прогнать дамп |
 | [stand.md](stand.md) | публичный стенд: подключение по WireGuard и веб-страница событий |
 | [configuration.md](configuration.md) | формат профилей, триггеры, действия |
 | [architecture.md](architecture.md) | крейты, модули, путь пакета |

@@ -7,5 +7,3 @@ order. Each needs a source in `docs/research/` before it lands.
    deliveries, so boxes can run different rule sets.
 2. **Hosted stand.** Run `stand/` on a public server and publish how to
    ask for a peer.
-3. **Web playground.** Upload a capture or craft a ClientHello in the browser
-   and see the timeline.

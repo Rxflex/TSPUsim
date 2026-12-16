@@ -17,6 +17,8 @@ community report, so researchers, developers of circumvention tools and
 curious users can check why something is blocked and test a bypass
 without a Russian connection.
 
+**[Try it in your browser →](https://rxflex.github.io/TSPUsim/)**
+
 </div>
 
 ## Table of contents
@@ -32,6 +34,9 @@ without a Russian connection.
 
 ## Features
 
+- **Browser playground:** craft a ClientHello over TCP or QUIC, or drop in a
+  capture, and see every verdict, at <https://rxflex.github.io/TSPUsim/>. The
+  model runs as WebAssembly; nothing is uploaded.
 - **Sourced behaviour:** SNI-I…IV, QUIC v1 and QUIC SNI blocking (decrypted
   Initials), IP blocking and the
   measured timeouts from IMC 2021/2022, plus the 2024–2026 freeze, /32 bans
@@ -147,10 +152,12 @@ level of the program's own diagnostics.
 ```
 crates/
 ├── tspu-core/      # the model: device, fragment, packet, conntrack, inspect, policy, enforce, engine, trace
+├── tspu-web/       # the model for the browser (wasm-bindgen)
 └── tspusim/        # the CLI: capture replay, NFQUEUE inline mode, reports
 profiles/           # device profiles (TOML)
 lab/                # namespace lab, test server, bypass and detection probes
 stand/              # public stand: WireGuard server around the inline model
+web/                # browser playground (static page, model as WebAssembly)
 examples/           # a sample capture from the lab
 docs/               # architecture, profiles, lab, research, ADRs
 ```
@@ -160,6 +167,7 @@ docs/               # architecture, profiles, lab, research, ADRs
 - [Getting started](docs/getting-started.md)
 - [The lab](docs/lab.md)
 - [Public stand](docs/stand.md)
+- [Playground](docs/playground.md)
 - [Profiles](docs/configuration.md)
 - [Architecture](docs/architecture.md)
 - [TSPU as a device](docs/research/tspu-device.md)

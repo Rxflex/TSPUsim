@@ -1,12 +1,14 @@
 # Architecture
 
-TSPUsim is a Cargo workspace with two crates:
+TSPUsim is a Cargo workspace with three crates:
 
 - `crates/tspu-core`: the model. Pure Rust, no I/O apart from loading a
   profile; everything takes packet bytes and a timestamp and returns verdicts
   and events, so it runs the same offline and inline.
 - `crates/tspusim`: the command-line program: capture replay, the NFQUEUE
-  inline mode and profile descriptions.
+  inline mode, the stand's web view and profile descriptions.
+- `crates/tspu-web`: the model compiled to WebAssembly for the browser
+  playground in `web/`.
 
 ```mermaid
 flowchart LR
@@ -91,7 +93,9 @@ For every packet `Engine::process(bytes, time)`:
 | `inspect` | `Finding`, the ClientHello and HTTP readers, JA3/JA4, QUIC Initial decryption and CRYPTO stream, `InspectionBudget` |
 | `policy` | profile format, `extends` inheritance, `Rule`, `Trigger`, `Action`, validation |
 | `enforce` | the `Enforcer` trait and one type per action |
-| `engine` | `Engine`, flows, rule matching, narration |
+| `engine` | `Engine`, flows, rule matching, narration, `Replay` for offline runs |
+| `capture` | pcap and pcapng reading from bytes, link-layer stripping |
+| `craft` | ClientHello, QUIC Initial and whole-exchange builders |
 | `trace` | `Event`, `EventKind` |
 
 The CLI's `stand` module serves the public stand's web view (`tiny_http`): it

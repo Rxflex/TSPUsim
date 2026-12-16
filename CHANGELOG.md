@@ -26,6 +26,15 @@ project uses [Semantic Versioning](https://semver.org/).
 - JA3 and JA4 fingerprints of every ClientHello over TCP or QUIC, shown in
   the event stream and checked against Wireshark; the `tls-fingerprint`
   trigger matches them, exactly or by prefix.
+- Web playground (<https://rxflex.github.io/TSPUsim/>): the model as
+  WebAssembly (`crates/tspu-web`) in a static page that crafts TCP and QUIC
+  exchanges (SNI, split, decoy, post-quantum share, data sizes) or replays a
+  capture, and shows each packet's verdict and the timeline; published by
+  the `Playground` workflow.
+- `tspu_core::capture` (reading captures from bytes), `engine::Replay` and
+  `tspu_core::craft` (ClientHello, QUIC Initial and exchange builders), now
+  shared by the CLI, the tests and the playground; `Policy::load_with`
+  serves profiles from memory.
 - Public stand: `tspusim inline --web ADDR` serves a page and a
   server-sent event stream in which each visitor sees only flows of their
   own address; `stand/stand.sh` runs a WireGuard server whose peers'
