@@ -1,6 +1,6 @@
 use tspu_core::Policy;
 use tspu_core::device::{LinkCommand, Overload, Sees};
-use tspu_core::policy::{Action, Condition, DecideOn, Trigger};
+use tspu_core::policy::{Action, Condition, DecideOn, Rule, RuleTransport, Trigger};
 
 /// Prints a profile's rules in plain language.
 pub fn describe(p: &Policy) {
@@ -25,6 +25,9 @@ pub fn describe(p: &Policy) {
         println!("[{}] {}", rule.id, rule.title);
         println!("  when:    {}", trigger(&rule.trigger, rule.when));
         println!("  then:    {}", action(&rule.action));
+        if let Some(scope) = scope(rule) {
+            println!("  scope:   {scope}");
+        }
         if let Some(r) = rule.reference.as_deref().and_then(|k| p.references.get(k)) {
             println!("  source:  {} <{}>", r.title, r.url);
         }
@@ -70,9 +73,32 @@ fn device(p: &Policy) {
     println!();
 }
 
+fn scope(rule: &Rule) -> Option<String> {
+    let mut parts = Vec::new();
+    match rule.transport {
+        Some(RuleTransport::Tcp) => parts.push("TCP only".to_owned()),
+        Some(RuleTransport::Udp) => parts.push("UDP only".to_owned()),
+        None => {}
+    }
+    if !rule.ports.is_empty() {
+        let list: Vec<String> = rule.ports.iter().map(u16::to_string).collect();
+        parts.push(format!("remote port {}", list.join(", ")));
+    }
+    if rule.share < 1.0 {
+        let what = if rule.sticky_secs > 0 {
+            format!("{:.0}% of address pairs, kept {} s", rule.share * 100.0, rule.sticky_secs)
+        } else {
+            format!("{:.0}% of flows", rule.share * 100.0)
+        };
+        parts.push(what);
+    }
+    (!parts.is_empty()).then(|| parts.join("; "))
+}
+
 fn trigger(t: &Trigger, when: Condition) -> String {
     let base = match t {
         Trigger::Sni { .. } => "a TLS ClientHello carries a listed SNI".to_owned(),
+        Trigger::ClientHello => "any ClientHello, whatever its SNI".to_owned(),
         Trigger::TlsFingerprint { ja3, ja4 } => {
             format!("a ClientHello has one of {} JA3 / {} JA4 fingerprint(s)", ja3.len(), ja4.len())
         }

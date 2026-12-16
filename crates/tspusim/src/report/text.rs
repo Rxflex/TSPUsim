@@ -55,5 +55,6 @@ fn kind(k: EventKind) -> &'static str {
         EventKind::Overload => "OVERLOAD",
         EventKind::Exempt => "exempt",
         EventKind::Link => "LINK",
+        EventKind::Spared => "spared",
     }
 }

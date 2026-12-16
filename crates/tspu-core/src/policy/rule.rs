@@ -20,6 +20,34 @@ pub struct Rule {
     pub trigger: Trigger,
     /// What the device does once triggered.
     pub action: Action,
+    /// Share of flows (0-1] the rule acts on once triggered; the rest are
+    /// spared. Field reports put some blocks at 3-30% of connections.
+    #[serde(default = "default_share")]
+    pub share: f64,
+    /// Keep the draw for a client and server address pair this long, so a
+    /// chosen pair stays blocked (or spared) for hours; 0 draws per flow.
+    #[serde(default)]
+    pub sticky_secs: u64,
+    /// Only flows to these remote ports; empty means all.
+    #[serde(default)]
+    pub ports: Vec<u16>,
+    /// Only this transport.
+    #[serde(default)]
+    pub transport: Option<RuleTransport>,
+}
+
+fn default_share() -> f64 {
+    1.0
+}
+
+/// Transport a rule is limited to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RuleTransport {
+    /// TCP only.
+    Tcp,
+    /// UDP only.
+    Udp,
 }
 
 /// Connection state a DPI rule requires.
@@ -52,6 +80,9 @@ pub enum Trigger {
         #[serde(flatten)]
         domains: DomainSet,
     },
+    /// Any ClientHello over TCP or QUIC, whatever its SNI, including the
+    /// start of one that spans segments (the 2026 "Hello cut").
+    ClientHello,
     /// JA3 or JA4 fingerprint of a ClientHello over TCP or QUIC. A pattern
     /// ending in `*` matches by prefix, e.g. `t13d1516h2_8daaf6152771_*`.
     TlsFingerprint {

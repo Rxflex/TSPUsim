@@ -4,6 +4,7 @@ mod apply;
 mod dpi;
 mod flow;
 mod gate;
+mod lottery;
 mod matcher;
 mod narrate;
 
@@ -19,6 +20,7 @@ use crate::packet::{self, FlowKey, Packet, Transport};
 use crate::policy::Policy;
 use crate::trace::{Event, EventKind};
 use flow::Flow;
+use lottery::Lottery;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
@@ -66,6 +68,7 @@ pub struct Engine {
     fragments: FragmentCache,
     load: Load,
     link: Link,
+    lottery: Lottery,
     exempt_seen: HashSet<FlowKey>,
     next_id: u64,
 }
@@ -73,7 +76,8 @@ pub struct Engine {
 impl Engine {
     /// Builds a device from a validated profile.
     pub fn new(policy: Policy) -> Self {
-        let link = Link::new(policy.device.flap_secs, policy.device.schedule.clone());
+        let lottery = Lottery::new(policy.device.seed);
+        let link = Link::new(policy.device.flap_secs, policy.device.schedule.clone(), policy.device.seed);
         Self {
             policy,
             flows: HashMap::new(),
@@ -81,6 +85,7 @@ impl Engine {
             fragments: FragmentCache::default(),
             load: Load::default(),
             link,
+            lottery,
             exempt_seen: HashSet::new(),
             next_id: 0,
         }
@@ -175,7 +180,7 @@ impl Engine {
                     .with_rule(&e.rule, None),
             );
         }
-        dpi::inspect(policy, flow, p, sender, now, events);
+        dpi::inspect(policy, &mut self.lottery, flow, p, sender, now, events);
         let ctx = PacketContext {
             sender,
             initiator: flow.conn.initiator(),
@@ -194,7 +199,7 @@ impl Engine {
         }
     }
 
-    fn open(&self, p: &Packet<'_>, sender: Side, now: Duration, events: &mut Vec<Event>) -> Flow {
+    fn open(&mut self, p: &Packet<'_>, sender: Side, now: Duration, events: &mut Vec<Event>) -> Flow {
         let (from, to) = (p.source(), p.destination());
         let label = format!("{} {from} → {to}", p.flow_key().protocol());
         let one_way = self.policy.device.sees != Sees::Both;
@@ -218,11 +223,16 @@ impl Engine {
             observed: None,
             fired: None,
             reassembly: Vec::new(),
+            draws: Vec::new(),
             crypto: CryptoStream::default(),
             last_note: None,
         };
         let remote = if sender == Side::Local { to } else { from };
-        if let Some(hit) = matcher::flow_start_rule(&self.policy, remote, p.flow_key().protocol()) {
+        let pair = (p.src.min(p.dst), p.src.max(p.dst));
+        let lottery = &mut self.lottery;
+        let mut admit = |rule: &crate::policy::Rule| lottery.admit(rule, &mut flow, pair, now, events);
+        let hit = matcher::flow_start_rule(&self.policy, remote, p.flow_key().protocol(), &mut admit);
+        if let Some(hit) = hit {
             dpi::install(&self.policy, &mut flow, &hit, now, events);
         }
         flow

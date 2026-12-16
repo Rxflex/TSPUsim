@@ -1,6 +1,7 @@
 //! The inspection stage: what the DPI reads and which rule fires.
 
 use super::flow::{Enforcement, Flow};
+use super::lottery::Lottery;
 use super::matcher::{self, Hit};
 use super::narrate;
 use crate::conntrack::ConnState;
@@ -15,6 +16,7 @@ use std::time::Duration;
 /// Runs the DPI on one packet; a rule that fires attaches its enforcer.
 pub(super) fn inspect(
     policy: &Policy,
+    lottery: &mut Lottery,
     flow: &mut Flow,
     p: &Packet<'_>,
     sender: Side,
@@ -40,7 +42,12 @@ pub(super) fn inspect(
     if let Some(label) = narrate::observed_label(&finding) {
         flow.observed.get_or_insert(label);
     }
-    if let Some(hit) = matcher::dpi_rule(policy, &finding, p, flow.conn.role_confused()) {
+    let remote = if sender == Side::Local { p.destination() } else { p.source() };
+    let pair = (p.src.min(p.dst), p.src.max(p.dst));
+    let confused = flow.conn.role_confused();
+    let mut admit = |rule: &Rule| lottery.admit(rule, flow, pair, now, events);
+    let hit = matcher::dpi_rule(policy, &finding, p, remote, confused, &mut admit);
+    if let Some(hit) = hit {
         flow.budget.stop(StopReason::Triggered);
         install(policy, flow, &hit, now, events);
         return;

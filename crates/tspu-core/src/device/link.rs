@@ -6,6 +6,7 @@
 //! central command returns it to filtering, with another short outage. A
 //! silent fault keeps filtering but loses a share of all traffic.
 
+use crate::random::Rng;
 use crate::trace::{Event, EventKind};
 use serde::Deserialize;
 use std::fmt;
@@ -110,17 +111,16 @@ pub struct Link {
     flap: Duration,
     schedule: Vec<ScheduledCommand>,
     next: usize,
-    /// State of a fixed-seed xorshift generator: losses look random but a
-    /// replay gives the same result.
-    rng: u64,
+    rng: Rng,
 }
 
 impl Link {
-    /// A filtering link with a schedule sorted by time.
-    pub fn new(flap_secs: f64, mut schedule: Vec<ScheduledCommand>) -> Self {
+    /// A filtering link with a schedule sorted by time; `seed` drives the
+    /// losses of a degraded link.
+    pub fn new(flap_secs: f64, mut schedule: Vec<ScheduledCommand>, seed: u64) -> Self {
         schedule.sort_by(|a, b| a.at_secs.total_cmp(&b.at_secs));
         let flap = Duration::from_secs_f64(flap_secs.max(0.0));
-        Self { state: LinkState::Filtering, flap, schedule, next: 0, rng: 0x9E37_79B9_7F4A_7C15 }
+        Self { state: LinkState::Filtering, flap, schedule, next: 0, rng: Rng::new(seed) }
     }
 
     /// Current state.
@@ -181,23 +181,13 @@ impl Link {
             LinkState::Outage { .. } => LinkPass::Lost,
             LinkState::Bypass => LinkPass::Bypass,
             LinkState::Degraded { loss } => {
-                if self.random() < loss {
+                if self.rng.unit() < loss {
                     LinkPass::Lost
                 } else {
                     LinkPass::Filter
                 }
             }
         }
-    }
-
-    /// A number in [0, 1).
-    fn random(&mut self) -> f64 {
-        self.rng ^= self.rng << 13;
-        self.rng ^= self.rng >> 7;
-        self.rng ^= self.rng << 17;
-        #[allow(clippy::cast_precision_loss)]
-        let unit = (self.rng >> 11) as f64 / (1u64 << 53) as f64;
-        unit
     }
 
     fn set(&mut self, state: LinkState, now: Duration, why: &str, events: &mut Vec<Event>) {

@@ -16,6 +16,7 @@ pub mod inspect;
 pub mod network;
 pub mod packet;
 pub mod policy;
+pub mod random;
 pub mod trace;
 
 pub use engine::{Decision, Engine, Sweep, Verdict};

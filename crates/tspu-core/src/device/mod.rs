@@ -71,6 +71,9 @@ pub struct DeviceSettings {
     pub flap_secs: f64,
     /// Link commands applied at fixed times.
     pub schedule: Vec<ScheduledCommand>,
+    /// Seed of the random choices (rule shares); the same seed and traffic
+    /// give the same result.
+    pub seed: u64,
 }
 
 impl Default for DeviceSettings {
@@ -82,6 +85,7 @@ impl Default for DeviceSettings {
             exempt: Vec::new(),
             flap_secs: 3.0,
             schedule: Vec::new(),
+            seed: 1,
         }
     }
 }

@@ -1,6 +1,6 @@
 use crate::inspect::Finding;
 use crate::packet::{Endpoint, Packet, Protocol};
-use crate::policy::{Condition, Policy, Rule, Trigger};
+use crate::policy::{Condition, Policy, Rule, RuleTransport, Trigger};
 
 /// A rule that fired and what matched.
 pub(super) struct Hit<'p> {
@@ -8,15 +8,23 @@ pub(super) struct Hit<'p> {
     pub matched: String,
 }
 
-/// Finds the first DPI rule that fires on a finding.
+/// Finds the first DPI rule that fires on a finding. `remote` is the far
+/// end of the flow; `admit` draws for share-limited rules.
 pub(super) fn dpi_rule<'p>(
     policy: &'p Policy,
     finding: &Finding,
     packet: &Packet<'_>,
+    remote: Endpoint,
     role_confused: bool,
+    admit: &mut dyn FnMut(&Rule) -> bool,
 ) -> Option<Hit<'p>> {
-    policy.rules.iter().filter(|r| condition_holds(r.when, role_confused)).find_map(|rule| {
+    let protocol = packet.flow_key().protocol();
+    let candidates = policy.rules.iter().filter(|r| condition_holds(r.when, role_confused));
+    candidates.filter(|r| in_scope(r, protocol, remote.port)).find_map(|rule| {
         let matched = match (&rule.trigger, finding) {
+            (Trigger::ClientHello, f) if is_hello_start(f) => {
+                Some(format!("a ClientHello to port {} (any SNI)", remote.port))
+            }
             (Trigger::Sni { domains }, Finding::TlsClientHello { sni: Some(host), .. }) => {
                 domains.find(host).map(|p| format!("SNI `{host}` matches `{p}`"))
             }
@@ -43,13 +51,18 @@ pub(super) fn dpi_rule<'p>(
             }
             _ => None,
         }?;
-        Some(Hit { rule, matched })
+        admit(rule).then_some(Hit { rule, matched })
     })
 }
 
 /// Finds the first address rule that fires when a flow opens.
-pub(super) fn flow_start_rule(policy: &Policy, remote: Endpoint, protocol: Protocol) -> Option<Hit<'_>> {
-    policy.rules.iter().find_map(|rule| {
+pub(super) fn flow_start_rule<'p>(
+    policy: &'p Policy,
+    remote: Endpoint,
+    protocol: Protocol,
+    admit: &mut dyn FnMut(&Rule) -> bool,
+) -> Option<Hit<'p>> {
+    policy.rules.iter().filter(|r| in_scope(r, protocol, remote.port)).find_map(|rule| {
         let matched = match &rule.trigger {
             Trigger::Destination { subnets, ports } => {
                 let net = subnets.iter().find(|n| n.contains(&remote.ip))?;
@@ -61,8 +74,30 @@ pub(super) fn flow_start_rule(policy: &Policy, remote: Endpoint, protocol: Proto
                 .then(|| format!("remote {} is not on the allow list", remote.ip)),
             _ => None,
         }?;
-        Some(Hit { rule, matched })
+        admit(rule).then_some(Hit { rule, matched })
     })
+}
+
+/// True when the rule's `ports` and `transport` allow the flow.
+fn in_scope(rule: &Rule, protocol: Protocol, remote_port: u16) -> bool {
+    let transport_ok = match rule.transport {
+        None => true,
+        Some(RuleTransport::Tcp) => protocol == Protocol::Tcp,
+        Some(RuleTransport::Udp) => protocol == Protocol::Udp,
+    };
+    transport_ok
+        && (rule.ports.is_empty()
+            || (matches!(protocol, Protocol::Tcp | Protocol::Udp) && rule.ports.contains(&remote_port)))
+}
+
+fn is_hello_start(f: &Finding) -> bool {
+    matches!(
+        f,
+        Finding::TlsClientHello { .. }
+            | Finding::TlsPartial { .. }
+            | Finding::QuicInitial { .. }
+            | Finding::QuicPartial { .. }
+    )
 }
 
 /// Exact match, or a prefix match when the pattern ends with `*`.

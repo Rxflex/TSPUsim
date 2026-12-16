@@ -6,7 +6,7 @@ mod rule;
 mod settings;
 
 pub use domain::{DomainSet, MatchMode};
-pub use rule::{Action, Condition, Rule, Trigger};
+pub use rule::{Action, Condition, Rule, RuleTransport, Trigger};
 pub use settings::{ConntrackTimeouts, DecideOn, InspectionSettings};
 
 use crate::device::{DeviceSettings, LinkCommand};
@@ -159,6 +159,9 @@ impl Policy {
         }
         let mut seen = HashSet::new();
         for rule in &mut self.rules {
+            if rule.share.is_nan() || rule.share <= 0.0 || rule.share > 1.0 {
+                return Err(PolicyError::Invalid(format!("rule `{}` has a share outside (0, 1]", rule.id)));
+            }
             if !seen.insert(rule.id.clone()) {
                 return Err(PolicyError::Invalid(format!("duplicate rule id `{}`", rule.id)));
             }

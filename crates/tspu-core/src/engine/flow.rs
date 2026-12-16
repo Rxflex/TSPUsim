@@ -54,6 +54,8 @@ pub(super) struct Flow {
     pub reassembly: Vec<u8>,
     /// CRYPTO data of QUIC Initials waiting for the rest of a ClientHello.
     pub crypto: CryptoStream,
+    /// Outcome of each share-limited rule's draw for this flow.
+    pub draws: Vec<(String, bool)>,
     /// Last DPI observation, to avoid repeating it for every packet.
     pub last_note: Option<String>,
 }
