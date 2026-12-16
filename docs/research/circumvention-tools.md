@@ -34,7 +34,7 @@ confirms the `freeze-after` behaviour.
 | `multisplit`, `fakedsplit`, split at the SNI | the real ClientHello cut into several TCP segments | no reassembly | `reassembly_bytes = 0`; lab: `--split N` |
 | `multidisorder`, `seqovl` | segments sent out of order, or with an overlapping prefix that the server trims | reassembly in arrival order, or no overlap handling | partly: the model joins segments in arrival order only |
 | `hostfakesplit` | the host name split with a fake host segment in between | arrival-order reassembly reads the fake host | partly, as above |
-| fake QUIC Initials | decoy QUIC v1 Initials before the real one | a per-flow decision on the first Initial | no: QUIC SNI is on the roadmap |
+| fake QUIC Initials | decoy QUIC v1 Initials before the real one | a per-flow decision on the first Initial | yes: `quic-sni` with `decide_on = "first-hello"`; see the lab's QUIC section for the freeze interaction |
 | `--out-range=-n3` | desync only on the first 2–4 packets | the device decides within the first few packets | consistent with `window = 8` |
 
 The decoy SNIs are Russian services (ya.ru, mail.ru, ozon.ru, sferum.ru),
@@ -60,7 +60,7 @@ From the analysis of the strategies, in rough order of value:
    reason.
 2. DPI-side checks the device may or may not make: TCP checksum, sequence
    window, timestamps, MD5 option (`[inspection]` switches).
-3. A per-flow decision on the first QUIC Initial, together with QUIC SNI.
+3. Done: a per-flow decision on the first QUIC Initial, with QUIC SNI.
 4. First-datagram UDP signatures (Discord IP discovery, STUN) on voice
    ports.
 5. SYN payloads (`syndata`).

@@ -8,7 +8,8 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 |---|---|
 | `tspu-2022.toml` | IMC 2022: SNI-I, SNI-II, SNI-IV, QUIC v1, IP blocking, measured timeouts |
 | `throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
-| `community-2026.toml` | 2024–2026 reports: 16 KB freeze to hosting, /32 bans, SNI blocks with reassembly |
+| `community-2026.toml` | 2024–2026 reports: 16 KB freeze to hosting, /32 bans, SNI blocks over TCP and QUIC with reassembly |
+| `quic-sni-2023.toml` | FOCI 2026: SNI read from decrypted QUIC Initials, QUIC v2 passes |
 | `whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
 | `asymmetric-2022.toml` | a box that sees only upstream traffic (IMC 2022 §7.1.1) |
 | `faulty-link.toml` | a link that goes to bypass, is restored centrally, then degrades silently |
@@ -39,7 +40,7 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 | `unknown_abort_bytes` | `100` | an unrecognised payload longer than this stops inspection |
 | `inspect_remote` | `false` | also inspect packets from the remote side |
 | `local_initiator_only` | `true` | only flows opened by the local side can trigger |
-| `reassembly_bytes` | `0` | join segments to complete a TLS record up to this size; `0` is off |
+| `reassembly_bytes` | `0` | join TCP segments, or the CRYPTO data of several QUIC Initials, to complete a ClientHello up to this size; `0` is off |
 | `decide_on` | `any-hello` | `first-hello`: the first complete ClientHello settles the flow, so later hellos are not read |
 
 ### `[conntrack]` (seconds)
@@ -128,11 +129,19 @@ rules (`destination`, `outside`) and one DPI rule can apply to the same flow.
 | `sni` | `domains`, `match` | a ClientHello's SNI matches |
 | `http-host` | `domains`, `match` | an HTTP request's `Host` matches |
 | `quic-v1` | `port` (443), `min_len` (1001) | a UDP payload to `port` starts with a QUIC v1 long header and is at least `min_len` bytes |
+| `quic-sni` | `domains`, `match` | the ClientHello of a decrypted QUIC v1 client Initial carries a matching SNI |
 | `destination` | `subnets`, `ports` | a flow opens with the remote address in `subnets` (and port in `ports`, if set) |
 | `outside` | `subnets` | a flow opens with the remote address in none of `subnets` |
 
 `match` is `suffix` (default: the domain and its subdomains), `exact` or
 `substring`.
+
+QUIC Initial packets are encrypted with keys derived from the destination
+connection ID (RFC 9001 §5.2), so the DPI can decrypt them. CRYPTO frames
+are joined in any order within one packet. A post-quantum ClientHello, as
+sent by current browsers and aioquic, needs two Initials; without
+`reassembly_bytes` its SNI is not read. Whether the real device joins
+Initials is not known. Versions other than 1 (draft-29, v2) are not read.
 
 ## Actions
 

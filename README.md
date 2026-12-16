@@ -32,7 +32,8 @@ without a Russian connection.
 
 ## Features
 
-- **Sourced behaviour:** SNI-I…IV, QUIC v1 blocking, IP blocking and the
+- **Sourced behaviour:** SNI-I…IV, QUIC v1 and QUIC SNI blocking (decrypted
+  Initials), IP blocking and the
   measured timeouts from IMC 2021/2022, plus the 2024–2026 freeze, /32 bans
   and whitelist mode from community reports; every rule cites its source.
 - **Explanations, not just verdicts:** a timeline of what the DPI parsed,
@@ -49,7 +50,7 @@ without a Russian connection.
   exemption list, boxes that see one direction of an asymmetric path, and a
   link that goes to bypass or degrades on command; `lab/detect.py` finds a TSPU-like box on a path
   by its fragment handling.
-- **Editable profiles:** devices are TOML files; seven ship, from the 2021
+- **Editable profiles:** devices are TOML files; eight ship, from the 2021
   throttler to 2026 mobile whitelists and overloaded nodes.
 
 ## Quick start
@@ -102,7 +103,8 @@ Behaviour lives in profiles, not environment variables:
 |---|---|
 | `profiles/tspu-2022.toml` | IMC 2022: SNI-I/II/IV, QUIC v1, IP blocking, measured timeouts |
 | `profiles/throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
-| `profiles/community-2026.toml` | 16 KB freeze to hosting, /32 bans, SNI blocks with reassembly |
+| `profiles/community-2026.toml` | 16 KB freeze to hosting, /32 bans, SNI blocks over TCP and QUIC with reassembly |
+| `profiles/quic-sni-2023.toml` | SNI read from decrypted QUIC Initials; QUIC v2 passes |
 | `profiles/whitelist-mobile.toml` | mobile whitelist mode with DPI on allowed networks |
 | `profiles/asymmetric-2022.toml` | a box that sees only upstream traffic: over-blocks subscriber servers |
 | `profiles/faulty-link.toml` | a link that goes to bypass, comes back, then degrades silently |

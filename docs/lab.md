@@ -41,6 +41,7 @@ variables from the host.
 | `tspu-2022` | `curl http://203.0.113.66/` | hangs (IP block) |
 | `community-2026` | `curl -o /dev/null http://198.51.100.7/blob.bin` | about 16 KB arrive, then the transfer hangs |
 | `whitelist-mobile` | `curl http://198.51.100.200/` | hangs (outside the allow list) |
+| `quic-sni-2023` | `lab/quic.py hello 198.51.100.7 twitter.com` (see [QUIC](#quic)) | completes: the post-quantum hello spans two Initials |
 | `asymmetric-2022` | `sudo lab/lab.sh client python3 lab/echo.py serve`, then `sudo lab/lab.sh net python3 lab/echo.py hello 100.64.0.2 play.google.com` | blocked after 6 round trips; with `tspu-2022` the flow is left alone |
 | `overload-2026` | the SNI-I `curl` above, during a UDP flood from the client | sometimes `200`: the node fails open; blocked again once the flood stops |
 
@@ -77,6 +78,29 @@ Python's ClientHello carries a post-quantum key share and does not fit in one
 segment, so the 2022 model, which does not reassemble, never sees its SNI;
 curl's smaller ClientHello is blocked. That is why the 2026 profile
 reassembles: SNI blocking keeps working on modern browsers.
+
+## QUIC
+
+`lab/quic.py` runs real QUIC handshakes with aioquic, which the system
+Python lacks; install it in a virtual environment:
+
+```bash
+python3 -m venv /tmp/qv && /tmp/qv/bin/pip install aioquic
+sudo ip netns exec tspu-net /tmp/qv/bin/python lab/quic.py serve /tmp/tspusim-lab/cert.pem /tmp/tspusim-lab/key.pem &
+sudo ip netns exec tspu-client /tmp/qv/bin/python lab/quic.py hello 198.51.100.7 x.com
+sudo ip netns exec tspu-client /tmp/qv/bin/python lab/quic.py hello 198.51.100.7 x.com --fake www.google.com --repeats 2
+```
+
+| Profile | example.org | blocked name | blocked name, `--fake` |
+|---|---|---|---|
+| `tspu-2022` (`quic-v1`) | dropped | dropped | dropped |
+| `quic-sni-2023` | completes | completes: the hello spans two Initials | completes |
+| `quic-sni-2023` with `reassembly_bytes = 4096` | completes | dropped | completes |
+| `community-2026` | completes | dropped | completes with 2 decoys, frozen with 6 |
+
+The decoy settles the flow (`decide_on = "first-hello"`), but the server
+answers every decoy. With 6 of them its replies pass 16 KB, and the
+`freeze-16k` rule for the hosting network stops the real handshake.
 
 ## Link faults by hand
 

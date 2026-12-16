@@ -51,12 +51,13 @@ For every packet `Engine::process(bytes, time)`:
    `destination` and `outside` triggers check the remote address.
 4. **Inspect** (`inspect`, `engine/dpi`): while the flow's budget lasts,
    payloads from the local side are classified: TLS ClientHello (strict,
-   single record), partial TLS record, HTTP request, QUIC v1 long header or
+   single record), partial TLS record, HTTP request, decrypted QUIC v1
+   Initial (SNI or partial ClientHello), other QUIC v1 long header or
    unknown. An unknown payload over `unknown_abort_bytes` ends inspection;
    so does an exhausted `window`. With `reassembly_bytes` set, segments are
    joined until a TLS record is complete.
 5. **Match** (`engine/matcher`): DPI triggers (`sni`, `http-host`,
-   `quic-v1`) check the finding, subject to the rule's `when` condition.
+   `quic-v1`, `quic-sni`) check the finding, subject to the rule's `when` condition.
 6. **Enforce** (`enforce`, `engine/apply`): each rule that fired leaves an
    enforcer on the flow. Every enforcer sees every packet; the harshest
    treatment wins (drop over RST/ACK over pass). Enforcers with a hold time
@@ -73,7 +74,7 @@ For every packet `Engine::process(bytes, time)`:
 | `device` | path visibility, the link and its bypass switch, capacity, exemption list |
 | `fragment` | IPv4 fragment queues, release with the first fragment's TTL |
 | `conntrack` | `Connection` state machine and timeouts |
-| `inspect` | `Finding`, the TLS/HTTP/QUIC readers, `InspectionBudget` |
+| `inspect` | `Finding`, the TLS/HTTP readers, QUIC Initial decryption and CRYPTO stream, `InspectionBudget` |
 | `policy` | profile format, `Rule`, `Trigger`, `Action`, validation |
 | `enforce` | the `Enforcer` trait and one type per action |
 | `engine` | `Engine`, flows, rule matching, narration |

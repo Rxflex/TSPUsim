@@ -39,5 +39,6 @@ row names the parameter in a profile that reproduces the finding.
 - Heitmann et al., *On Russia's Early Introduction of QUIC SNI Censorship*,
   FOCI 2026 ([page](https://www.petsymposium.org/foci/2026/foci-2026-0010.php)):
   TSPU moved from the blanket QUIC v1 fingerprint to SNI-based QUIC blocking
-  between May 2022 and July 2023; QUIC v2 passed in 2026 measurements. QUIC
-  Initial decryption is on the [roadmap](../roadmap.md).
+  between May 2022 and July 2023; QUIC v2 passed in 2026 measurements.
+  Modelled by the `quic-sni` trigger, which decrypts client Initials
+  (`quic-sni-2023.toml`).

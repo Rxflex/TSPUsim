@@ -19,6 +19,10 @@ project uses [Semantic Versioning](https://semver.org/).
   duplicate or overlap, more than 45 fragments or 5 s without completion
   discards the queue (IMC 2022 §5.3.1). The engine returns `Verdict::Hold`
   and releases held packets by id.
+- QUIC SNI: client Initials of QUIC v1 are decrypted (RFC 9001 keys), CRYPTO
+  frames joined in any order, and across Initials with `reassembly_bytes`;
+  the new `quic-sni` trigger matches the SNI (FOCI 2026). `decide_on =
+  "first-hello"` also applies to QUIC.
 - `[device]`: `capacity_pps` with `overload = "fail-open" | "fail-closed"`,
   and an `exempt` address list.
 - `[device] sees = "upstream" | "downstream"`: a box on an asymmetric path,
@@ -27,7 +31,8 @@ project uses [Semantic Versioning](https://semver.org/).
   `degrade LOSS` commands, on a schedule in the profile or live through
   `tspusim inline --control PATH` (`lab.sh ctl`).
 - Profiles: `tspu-2022`, `throttle-2021`, `community-2026`,
-  `whitelist-mobile`, `overload-2026`, `asymmetric-2022`, `faulty-link`.
+  `whitelist-mobile`, `overload-2026`, `asymmetric-2022`, `faulty-link`,
+  `quic-sni-2023`.
 - `tspusim analyze`: replay pcap or pcapng captures with a timeline, a flow
   table, JSON output and an "after the device" capture.
 - `tspusim inline`: run the model on live traffic through Linux NFQUEUE.
@@ -35,14 +40,16 @@ project uses [Semantic Versioning](https://semver.org/).
 - Lab: three network namespaces, a threaded test server with a UDP echo,
   `probe.py` for ClientHello segmentation, record fragmentation, junk-prefix
   and fooled decoy-hello probes, `detect.py`, which finds a TSPU-like box by
-  its fragment handling, and `echo.py`, the echo-server experiment for
-  asymmetric paths.
+  its fragment handling, `echo.py`, the echo-server experiment for
+  asymmetric paths, and `quic.py`, real QUIC handshakes with optional decoy
+  Initials.
 - Documentation: architecture, profiles, lab, ADRs, and research notes on
   papers, community reports, zapret-discord-youtube strategies and TSPU as
   a device.
 
 ### Changed
 - The lab queues packets before routing, so TTL-1 fakes reach the model.
+- `community-2026` blocks QUIC by SNI instead of the blanket v1 fingerprint.
 - `lab.sh run` rebuilds the release binary when cargo is available.
 - `Engine::sweep` returns a `Sweep` with events and released packets.
 
