@@ -33,6 +33,8 @@ pub enum EventKind {
     Overload,
     /// Traffic on the exemption list passed unfiltered.
     Exempt,
+    /// The link changed state (outage, bypass, fault, filtering).
+    Link,
 }
 
 /// One line of the explanation stream.

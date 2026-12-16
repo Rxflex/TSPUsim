@@ -3,13 +3,14 @@
 mod apply;
 mod dpi;
 mod flow;
+mod gate;
 mod matcher;
 mod narrate;
 
 pub use flow::{FlowStats, FlowSummary};
 
 use crate::conntrack::{ConnState, Connection};
-use crate::device::{Admission, Load, Overload};
+use crate::device::{Link, Load, Sees};
 use crate::enforce::{PacketContext, Treatment};
 use crate::fragment::{FragmentCache, Released};
 use crate::inspect::InspectionBudget;
@@ -64,6 +65,7 @@ pub struct Engine {
     finished: Vec<FlowSummary>,
     fragments: FragmentCache,
     load: Load,
+    link: Link,
     exempt_seen: HashSet<FlowKey>,
     next_id: u64,
 }
@@ -71,12 +73,14 @@ pub struct Engine {
 impl Engine {
     /// Builds a device from a validated profile.
     pub fn new(policy: Policy) -> Self {
+        let link = Link::new(policy.device.flap_secs, policy.device.schedule.clone());
         Self {
             policy,
             flows: HashMap::new(),
             finished: Vec::new(),
             fragments: FragmentCache::default(),
             load: Load::default(),
+            link,
             exempt_seen: HashSet::new(),
             next_id: 0,
         }
@@ -93,10 +97,9 @@ impl Engine {
         self.next_id += 1;
         let mut events = Vec::new();
         let mut released = Vec::new();
-        let verdict = match self.load.admit(&self.policy.device, now, &mut events) {
-            Admission::Overloaded(Overload::FailOpen) => Verdict::Accept,
-            Admission::Overloaded(Overload::FailClosed) => Verdict::Drop,
-            Admission::Filter => match packet::decode(raw) {
+        let verdict = match self.gate(raw, now, &mut events) {
+            Some(verdict) => verdict,
+            None => match packet::decode(raw) {
                 Ok(p) if self.policy.device.exempts(p.src, p.dst) => self.exempt(&p, now, &mut events),
                 Ok(p) if p.fragmented => {
                     let out = self.fragments.handle(&self.policy.fragments, id, raw, now, &mut events);
@@ -130,6 +133,7 @@ impl Engine {
         let stale: Vec<FlowKey> =
             self.flows.iter().filter(|(_, f)| f.expired(now, timeouts)).map(|(k, _)| *k).collect();
         let mut events: Vec<Event> = stale.into_iter().filter_map(|k| self.retire(k, now)).collect();
+        self.link.tick(now, &mut events);
         let released = self.fragments.sweep(&self.policy.fragments, now, &mut events);
         Sweep { events, released }
     }
@@ -143,19 +147,6 @@ impl Engine {
         let flow = self.flows.remove(&key)?;
         self.finished.push(flow.summary());
         Some(Event::new(now, &flow.label, EventKind::Expired, "idle timeout: the device forgot this flow"))
-    }
-
-    fn exempt(&mut self, p: &Packet<'_>, now: Duration, events: &mut Vec<Event>) -> Verdict {
-        if self.exempt_seen.insert(p.flow_key()) {
-            let label = format!("{} {} → {}", p.flow_key().protocol(), p.source(), p.destination());
-            events.push(Event::new(
-                now,
-                &label,
-                EventKind::Exempt,
-                "address on the exemption list: not filtered",
-            ));
-        }
-        Verdict::Accept
     }
 
     fn handle(&mut self, p: &Packet<'_>, now: Duration, events: &mut Vec<Event>) -> Verdict {
@@ -206,7 +197,8 @@ impl Engine {
     fn open(&self, p: &Packet<'_>, sender: Side, now: Duration, events: &mut Vec<Event>) -> Flow {
         let (from, to) = (p.source(), p.destination());
         let label = format!("{} {from} → {to}", p.flow_key().protocol());
-        let conn = Connection::open(sender, p.tcp_flags(), now);
+        let one_way = self.policy.device.sees != Sees::Both;
+        let conn = Connection::open(sender, p.tcp_flags(), now, one_way);
         let note = match conn.state() {
             ConnState::MidStream => "; no SYN seen, so this flow is never inspected",
             _ => "",

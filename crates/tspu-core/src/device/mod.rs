@@ -1,6 +1,12 @@
-//! Device-level behaviour that sits above per-flow inspection: the exemption
-//! list kept by the central operator and the box's packet-rate capacity.
+//! Device-level behaviour that sits above per-flow inspection: which
+//! direction the box sees, its bypass switch, the exemption list kept by the
+//! central operator and the box's packet-rate capacity.
 
+mod link;
+
+pub use link::{Link, LinkCommand, LinkPass, LinkState, ScheduledCommand};
+
+use crate::network::Side;
 use crate::trace::{Event, EventKind};
 use ipnet::IpNet;
 use serde::Deserialize;
@@ -19,10 +25,41 @@ pub enum Overload {
     FailClosed,
 }
 
+/// Which directions of a link pass through the box.
+///
+/// Asymmetric routing puts boxes on paths that carry only one direction
+/// (IMC 2022 §7.1.1). Such a box takes the first packet it sees as the
+/// start of the flow, so a local host answering with SYN/ACK becomes the
+/// "client".
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Sees {
+    /// Both directions.
+    #[default]
+    Both,
+    /// Only packets sent by local (subscriber) addresses.
+    Upstream,
+    /// Only packets sent to local addresses.
+    Downstream,
+}
+
+impl Sees {
+    /// True if a packet from `sender` passes through the box.
+    pub fn sees(self, sender: Side) -> bool {
+        match self {
+            Self::Both => true,
+            Self::Upstream => sender == Side::Local,
+            Self::Downstream => sender == Side::Remote,
+        }
+    }
+}
+
 /// Settings of the box as a whole.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DeviceSettings {
+    /// Directions that pass through the box.
+    pub sees: Sees,
     /// Packets per second the box can filter; 0 means unlimited.
     pub capacity_pps: u32,
     /// Behaviour above capacity.
@@ -30,6 +67,23 @@ pub struct DeviceSettings {
     /// Addresses whose traffic the box never filters, like the protocol
     /// exemption list run by the central operator.
     pub exempt: Vec<IpNet>,
+    /// Seconds the link is down when it switches to or from bypass.
+    pub flap_secs: f64,
+    /// Link commands applied at fixed times.
+    pub schedule: Vec<ScheduledCommand>,
+}
+
+impl Default for DeviceSettings {
+    fn default() -> Self {
+        Self {
+            sees: Sees::Both,
+            capacity_pps: 0,
+            overload: Overload::FailOpen,
+            exempt: Vec::new(),
+            flap_secs: 3.0,
+            schedule: Vec::new(),
+        }
+    }
 }
 
 impl DeviceSettings {

@@ -30,6 +30,9 @@ pub enum Command {
         /// NFQUEUE number the iptables or nftables rule sends packets to.
         #[arg(short, long, default_value_t = 0)]
         queue: u16,
+        /// Unix socket that takes link commands: link-down, restore, degrade LOSS.
+        #[arg(long)]
+        control: Option<PathBuf>,
         /// Device profile (TOML).
         #[arg(short, long, default_value = "profiles/tspu-2022.toml")]
         profile: PathBuf,

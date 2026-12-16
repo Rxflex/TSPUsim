@@ -54,5 +54,6 @@ fn kind(k: EventKind) -> &'static str {
         EventKind::FragmentDropped => "FRAGMENTS DROPPED",
         EventKind::Overload => "OVERLOAD",
         EventKind::Exempt => "exempt",
+        EventKind::Link => "LINK",
     }
 }

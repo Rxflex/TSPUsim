@@ -1,5 +1,5 @@
 use tspu_core::Policy;
-use tspu_core::device::Overload;
+use tspu_core::device::{LinkCommand, Overload, Sees};
 use tspu_core::policy::{Action, Condition, DecideOn, Trigger};
 
 /// Prints a profile's rules in plain language.
@@ -49,7 +49,25 @@ fn device(p: &Policy) {
         (n, Overload::FailOpen) => format!("{n} packets/s, then fail-open"),
         (n, Overload::FailClosed) => format!("{n} packets/s, then fail-closed"),
     };
-    println!("Device: capacity {capacity}; {} exempt prefix(es).\n", dev.exempt.len());
+    let sees = match dev.sees {
+        Sees::Both => "both directions",
+        Sees::Upstream => "only upstream (subscriber to internet)",
+        Sees::Downstream => "only downstream (internet to subscriber)",
+    };
+    println!(
+        "Device: sees {sees}; capacity {capacity}; {} exempt prefix(es); link flap {} s.",
+        dev.exempt.len(),
+        dev.flap_secs
+    );
+    for step in &dev.schedule {
+        let what = match step.command {
+            LinkCommand::LinkDown => "link down, then bypass".to_owned(),
+            LinkCommand::Restore => "central restore to filtering".to_owned(),
+            LinkCommand::Degrade { loss } => format!("silent fault, {:.0}% loss", loss * 100.0),
+        };
+        println!("  at {} s: {what}", step.at_secs);
+    }
+    println!();
 }
 
 fn trigger(t: &Trigger, when: Condition) -> String {

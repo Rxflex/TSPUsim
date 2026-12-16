@@ -1,7 +1,9 @@
+use super::control::Control;
 use crate::cli::Format;
 use crate::report::{self, RunInfo, Totals};
 use anyhow::{Context, Result};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tspu_core::{Engine, Policy, Released, Verdict};
 
@@ -10,6 +12,7 @@ const SWEEP_EVERY: Duration = Duration::from_secs(1);
 /// Live mode: every packet the kernel queues gets the model's verdict.
 pub struct Inline {
     pub queue: u16,
+    pub control: Option<PathBuf>,
     pub policy: Policy,
     pub format: Format,
 }
@@ -26,12 +29,16 @@ impl Inline {
         reporter.start(&RunInfo { profile: &name, source: format!("NFQUEUE {}", self.queue) });
         let mut engine = Engine::new(self.policy);
         let mut totals = Totals::default();
-        let start = Instant::now();
         let mut last_sweep = Duration::ZERO;
+        let start = Instant::now();
+        let control = self.control.as_deref().map(|p| Control::bind(p, start)).transpose()?;
         let mut held: HashMap<u64, nfq::Message> = HashMap::new();
         loop {
             let msg = q.recv().context("NFQUEUE receive failed")?;
             let now = start.elapsed();
+            for (command, at) in control.iter().flat_map(Control::pending) {
+                engine.command(command, at).iter().for_each(|e| reporter.event(e));
+            }
             let decision = engine.process(msg.get_payload(), now);
             decision.events.iter().for_each(|e| reporter.event(e));
             if decision.verdict == Verdict::Hold {

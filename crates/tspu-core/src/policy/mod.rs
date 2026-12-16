@@ -9,7 +9,7 @@ pub use domain::{DomainSet, MatchMode};
 pub use rule::{Action, Condition, Rule, Trigger};
 pub use settings::{ConntrackTimeouts, DecideOn, InspectionSettings};
 
-use crate::device::DeviceSettings;
+use crate::device::{DeviceSettings, LinkCommand};
 use crate::fragment::FragmentSettings;
 use crate::network::NetworkMap;
 use ipnet::IpNet;
@@ -144,6 +144,19 @@ impl Policy {
     }
 
     fn validate(&mut self) -> Result<(), PolicyError> {
+        for step in &self.device.schedule {
+            if step.at_secs.is_nan() || step.at_secs < 0.0 {
+                return Err(PolicyError::Invalid(format!(
+                    "schedule time {} is not a positive number",
+                    step.at_secs
+                )));
+            }
+            if let LinkCommand::Degrade { loss } = step.command
+                && !(0.0..=1.0).contains(&loss)
+            {
+                return Err(PolicyError::Invalid(format!("degrade loss {loss} is not between 0 and 1")));
+            }
+        }
         let mut seen = HashSet::new();
         for rule in &mut self.rules {
             if !seen.insert(rule.id.clone()) {

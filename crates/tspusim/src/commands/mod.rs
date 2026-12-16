@@ -2,6 +2,8 @@
 
 mod analyze;
 #[cfg(target_os = "linux")]
+mod control;
+#[cfg(target_os = "linux")]
 mod inline;
 mod profile;
 
@@ -18,8 +20,8 @@ pub fn run(command: Command) -> Result<()> {
             analyze::Analyze { capture, after, policy: load(&profile)?, format }.run()
         }
         #[cfg(target_os = "linux")]
-        Command::Inline { queue, profile, format } => {
-            inline::Inline { queue, policy: load(&profile)?, format }.run()
+        Command::Inline { queue, control, profile, format } => {
+            inline::Inline { queue, control, policy: load(&profile)?, format }.run()
         }
         #[cfg(not(target_os = "linux"))]
         Command::Inline { .. } => anyhow::bail!("inline mode needs Linux NFQUEUE"),

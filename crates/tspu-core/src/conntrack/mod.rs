@@ -35,11 +35,13 @@ pub struct Connection {
 }
 
 impl Connection {
-    /// Starts tracking with the first packet of a flow.
-    pub fn open(sender: Side, flags: Option<TcpFlags>, now: Duration) -> Self {
+    /// Starts tracking with the first packet of a flow. A box that sees only
+    /// one direction (`one_way`) also takes a SYN/ACK as the opening packet,
+    /// and its sender as the client (IMC 2022 §7.1.1).
+    pub fn open(sender: Side, flags: Option<TcpFlags>, now: Duration, one_way: bool) -> Self {
         let state = match flags {
             None => ConnState::Datagram,
-            Some(f) if f.syn && !f.ack => ConnState::SynSent,
+            Some(f) if f.syn && (!f.ack || one_way) => ConnState::SynSent,
             Some(_) => ConnState::MidStream,
         };
         Self { initiator: sender, state, role_confused: false, last_seen: now }
