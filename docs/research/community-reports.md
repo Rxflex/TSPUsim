@@ -45,7 +45,11 @@ waves, hoster rate limits and CDN account bans. Sources:
 
 - Freeze: bytes or packets, and per direction or both? From one Russian
   datacenter: about 25 packets with data, both directions together, any
-  size ([measurements-2026-12.md](measurements-2026-12.md)).
+  size ([the field study](../field-study/README.md)).
+- Freeze scope: from the same datacenter only flows opened from inside
+  are frozen, and only towards foreign hosting (Hetzner, Vultr, OVH).
+- Fully encrypted traffic: not random per flow but a flag per server port,
+  raised by the third such flow within seconds.
 - Whitelist: pure L3, or can a listed SNI exempt an address?
 - Ban trigger: traffic volume, protocol detection or SNI mismatch?
 - Is the TCP/UDP policy per operator or pushed centrally?

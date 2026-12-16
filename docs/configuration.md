@@ -6,7 +6,7 @@ the behaviours (rules). The shipped profiles are in `profiles/`:
 
 | Profile | Models |
 |---|---|
-| `datacenter-2026.toml` | measured from a Russian datacenter in December 2026: silent SNI, Host and QUIC SNI drops, first hello decides, half of random first payloads cut, freeze after 25 data packets both ways, a data-only ban |
+| `datacenter-2026.toml` | measured from a Russian datacenter in December 2026: silent SNI drops on 443 and QUIC on any port, Host on 80, first message decides, borrowed names refused on foreign hosting, random payloads flagged per server port, freeze after 25 data packets both ways ([field study](field-study/README.md)) |
 | `tspu-2022.toml` | IMC 2022: SNI-I, SNI-II, SNI-IV, QUIC v1, IP blocking, measured timeouts |
 | `throttle-2021.toml` | IMC 2021: Twitter throttling with loose matching |
 | `community-2026.toml` | 2024–2026 reports: 16 KB freeze to hosting, /32 bans, SNI blocks over TCP and QUIC with reassembly |
@@ -58,7 +58,7 @@ base rule hours. To change a trigger's `kind`, leave the old rule out with
 | `inspect_remote` | `false` | also inspect packets from the remote side |
 | `local_initiator_only` | `true` | only flows opened by the local side can trigger |
 | `reassembly_bytes` | `0` | join TCP segments, or the CRYPTO data of several QUIC Initials, to complete a ClientHello up to this size; `0` is off |
-| `decide_on` | `any-hello` | `first-hello`: the first complete ClientHello settles the flow, so later hellos are not read |
+| `decide_on` | `any-hello` | `first-hello`: the first complete ClientHello or HTTP request settles the flow, so later ones are not read |
 
 ### `[conntrack]` (seconds)
 
@@ -138,7 +138,8 @@ each second are still filtered. Fail-open rests on press reports only.
 | `trigger` | table with `kind`, see below |
 | `action` | table with `kind`, see below |
 | `transport` | `tcp` or `udp`; unset means both |
-| `ports` | remote ports the rule applies to; empty means all |
+| `ports` | service ports the rule applies to (the port of the side that accepted the connection); empty means all |
+| `opened_by` | `local`, `remote` or `any` (default): only flows opened from that side |
 | `remote` | remote prefixes the rule applies to, e.g. `["203.0.113.0/24"]`; empty means all |
 | `share` | `1.0` by default; the rule acts on this share (0–1] of the flows it matches, the rest are spared |
 | `sticky_secs` | `0` by default; keep the draw for a client and server address pair this long, so a chosen pair stays blocked (or spared) |
@@ -178,7 +179,8 @@ their next packet, as when an operator switches whitelist mode on.
 | `outside` | `subnets` | a flow opens with the remote address in none of `subnets` |
 | `sni-outside` | `domains`, `match` | a ClientHello over TCP or QUIC has no SNI, or one not on the list (an SNI allow list) |
 | `hello-burst` | `count`, `window_secs` | `count` complete ClientHellos with the same SNI and JA4 reach one server address within `window_secs`, counted over all flows; hellos without SNI are not counted |
-| `protocol` | `protocols`, `min_len` (0) | a payload of at least `min_len` bytes is recognised as one of `wireguard`, `openvpn`, `bad-handshake` or `fully-encrypted` |
+| `protocol` | `protocols`, `min_len` (0), `repeat` | a payload of at least `min_len` bytes is recognised as one of `wireguard`, `openvpn`, `bad-handshake` or `fully-encrypted` |
+| `ech` | `domains`, `match` | a ClientHello over TCP or QUIC offers Encrypted Client Hello (extension `0xfe0d`) with a matching outer SNI |
 | `sustained-rate` | `direction` (`both`), `rate_bytes`, `window_secs` | the flow's IP bytes in `direction` (`upload`, `download` or `both`) reach `rate_bytes` in each of `window_secs` whole seconds in a row |
 
 `match` is `suffix` (default: the domain and its subdomains), `exact` or
@@ -226,9 +228,11 @@ flow, and only when no protocol is recognised in it. The payload counts
 as random unless one of the exemptions of Wu et al. (USENIX Security
 2023) applies: on average fewer than 3.4 or more than 4.6 bits set per
 byte, more than half printable, or a run of more than 20 printable
-bytes; six printable bytes at the start did not help in our December 2026
-measurement. An HTTP request line before garbage exempts it too. A random-looking payload is still opaque data
-for `unknown_abort_bytes`.
+bytes; six printable bytes at the start did not help in the
+[field study](field-study/classifier.md). An HTTP request line exempts it
+too. `repeat = { after, window_secs, hold_secs }` makes a match count only
+after more than `after` such flows reach one server port within
+`window_secs`; the port then stays flagged for `hold_secs` after the last.
 
 ### Handshake bursts
 
@@ -275,18 +279,15 @@ widen_after = 2
 | `freeze-after` | `bytes` or `packets`, `direction` (`download`) | `direction` passes up to the budget of payload bytes or packets with data, then drops for the rest of the flow; `both` counts and freezes both ways |
 | `block-address` | `allow_icmp` (false) | local packets to the address drop; local replies to connections it opened become RST/ACK |
 
-`hold_secs` is an idle timeout: the block is forgotten once the flow has been
-quiet that long.
+`hold_secs` is an idle timeout: the block is forgotten once the flow is quiet that long.
 
 ## Example
 
 ```toml
 [profile]
 name = "my-isp"
-
 [network]
 local = ["10.0.0.0/8"]
-
 [[rule]]
 id = "sni-block"
 title = "SNI block"

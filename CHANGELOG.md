@@ -7,9 +7,19 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Field measurements from a VPS in a Russian datacenter (December 2026):
-  `docs/research/measurements-2026-12.md` and the profile
-  `datacenter-2026.toml` built from them.
+- A full field study of the ТСПУ from a VPS in a Russian datacenter
+  (December 2026) in `docs/field-study/`: name lists and where they apply,
+  how the box parses flows, the per-port payload classifier, rules for
+  foreign hosting, address blocks and DNS. `datacenter-2026.toml` is
+  calibrated on it.
+- `opened_by` on a rule: `local`, `remote` or `any`, the side that opened
+  the flow. The freeze and the SNI list only touch flows opened from
+  inside.
+- `repeat` on the `protocol` trigger: the rule fires only after more than
+  `after` matching flows to one server port within `window_secs`, and keeps
+  the port flagged for `hold_secs`.
+- The `ech` trigger: a ClientHello that offers Encrypted Client Hello with a
+  listed outer name.
 - The `drop-payload` action: the TCP handshake passes, packets with data
   drop, as seen on a banned hosting address.
 - The `bad-handshake` protocol: a whole TLS handshake record that is not a
@@ -101,6 +111,11 @@ project uses [Semantic Versioning](https://semver.org/).
   a device.
 
 ### Changed
+- `ports` on a rule means the service port, the port of the side that
+  accepted the connection, so flows opened from outside are scoped the
+  same way.
+- `decide_on = "first-hello"` also settles a flow on its first HTTP
+  request: only the first request was checked in the field.
 - `fully-encrypted` no longer exempts six printable bytes at the start, and
   an HTTP request line followed by unparsable headers counts as HTTP; both
   follow the December 2026 measurements.
