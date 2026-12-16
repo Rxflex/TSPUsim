@@ -68,9 +68,9 @@ pub fn for_action(action: &Action, now: Duration) -> Box<dyn Enforcer> {
         Action::Throttle { direction, rate_bytes, burst_bytes, hold_secs } => {
             Box::new(Throttle::new(direction, rate_bytes, burst_bytes, hold_secs, now))
         }
-        Action::FreezeAfter { bytes, packets } => Box::new(match (bytes, packets) {
-            (_, Some(n)) => FreezeAfter::packets(n),
-            (n, None) => FreezeAfter::bytes(n.unwrap_or(0)),
+        Action::FreezeAfter { bytes, packets, direction } => Box::new(match (bytes, packets) {
+            (_, Some(n)) => FreezeAfter::packets(n, direction),
+            (n, None) => FreezeAfter::bytes(n.unwrap_or(0), direction),
         }),
         Action::BlockAddress { allow_icmp } => Box::new(AddressBlock::new(allow_icmp)),
     }

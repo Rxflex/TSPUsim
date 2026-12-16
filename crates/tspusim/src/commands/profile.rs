@@ -1,6 +1,6 @@
 use tspu_core::Policy;
 use tspu_core::device::{LinkCommand, Overload, Sees};
-use tspu_core::policy::{Action, BanSpec, Condition, DecideOn, Rule, RuleTransport, Trigger};
+use tspu_core::policy::{Action, BanSpec, Condition, DecideOn, Direction, Rule, RuleTransport, Trigger};
 
 /// Prints a profile's rules in plain language.
 pub fn describe(p: &Policy) {
@@ -198,9 +198,15 @@ fn action(a: &Action) -> String {
         Action::Throttle { direction, rate_bytes, .. } => {
             format!("policed to {rate_bytes} B/s ({})", format!("{direction:?}").to_lowercase())
         }
-        Action::FreezeAfter { bytes: Some(n), .. } => format!("remote side frozen after {n} B"),
-        Action::FreezeAfter { packets, .. } => {
-            format!("remote side frozen after {} packets", packets.unwrap_or(0))
+        Action::FreezeAfter { bytes, packets, direction } => {
+            let budget =
+                bytes.map_or_else(|| format!("{} packets", packets.unwrap_or(0)), |n| format!("{n} B"));
+            let side = match direction {
+                Direction::Download => "remote side",
+                Direction::Upload => "local side",
+                Direction::Both => "both directions",
+            };
+            format!("{side} frozen after {budget}")
         }
         Action::BlockAddress { allow_icmp } => {
             format!("address blocked (ICMP {})", if *allow_icmp { "passes" } else { "drops" })

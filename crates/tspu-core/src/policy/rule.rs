@@ -96,6 +96,10 @@ pub enum Direction {
 }
 
 impl Direction {
+    fn download() -> Self {
+        Self::Download
+    }
+
     /// True when a packet from `local_sender` (true for the local side)
     /// travels in this direction.
     pub fn covers(self, local_sender: bool) -> bool {
@@ -157,16 +161,19 @@ pub enum Action {
         /// Idle seconds before the device forgets the limit.
         hold_secs: u64,
     },
-    /// The "16 KB" behaviour: once the remote side has sent this much, its
+    /// The "16 KB" behaviour: once `direction` has carried this much, its
     /// further packets are dropped. Reports disagree on whether the device
     /// counts payload bytes or packets, so either can be set (not both).
     FreezeAfter {
-        /// Payload bytes from the remote side that still pass.
+        /// Payload bytes that still pass.
         #[serde(default)]
         bytes: Option<u64>,
-        /// Packets from the remote side that still pass.
+        /// Packets with payload that still pass.
         #[serde(default)]
         packets: Option<u64>,
+        /// What is counted and then frozen: the remote side by default.
+        #[serde(default = "Direction::download")]
+        direction: Direction,
     },
     /// The TCP handshake passes, every packet that carries payload drops, in
     /// both directions. Measured in December 2026 towards a banned hosting

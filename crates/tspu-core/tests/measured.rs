@@ -88,3 +88,20 @@ fn the_measured_profile_drops_listed_names_by_suffix_only() {
     handshake(&mut e, 443);
     assert!(!triggered(&mut e, &tcp(true, "A", &client_hello("wwwtwitter.com"), 443)));
 }
+
+#[test]
+fn the_freeze_counts_data_packets_both_ways_and_then_silences_the_flow() {
+    let mut e = engine(MEASURED);
+    handshake(&mut e, 8080);
+    for i in 0..12 {
+        assert_eq!(e.process(&tcp(true, "A", b"ping", 8080), at(i)).verdict, Verdict::Accept);
+        assert_eq!(e.process(&tcp(false, "A", b"pong", 8080), at(i)).verdict, Verdict::Accept);
+    }
+    assert_eq!(e.process(&tcp(true, "A", b"ping", 8080), at(20)).verdict, Verdict::Accept, "the 25th");
+    assert_eq!(e.process(&tcp(false, "A", b"pong", 8080), at(21)).verdict, Verdict::Drop);
+    assert_eq!(
+        e.process(&tcp(true, "A", b"ping", 8080), at(22)).verdict,
+        Verdict::Drop,
+        "uploads freeze too"
+    );
+}

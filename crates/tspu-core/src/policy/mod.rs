@@ -258,7 +258,7 @@ impl Policy {
                 Action::Throttle { rate_bytes: 0, .. } => {
                     return Err(PolicyError::Invalid(format!("rule `{}` throttles to zero", rule.id)));
                 }
-                Action::FreezeAfter { bytes, packets } if bytes.is_some() == packets.is_some() => {
+                Action::FreezeAfter { bytes, packets, .. } if bytes.is_some() == packets.is_some() => {
                     return Err(PolicyError::Invalid(format!(
                         "rule `{}` must set exactly one of `bytes` and `packets`",
                         rule.id

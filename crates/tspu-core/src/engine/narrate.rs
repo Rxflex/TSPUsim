@@ -99,11 +99,18 @@ pub(super) fn action(a: &Action) -> String {
             };
             format!("packets above {rate_bytes} B/s are dropped {way}; forgotten after {hold_secs} s idle")
         }
-        Action::FreezeAfter { bytes: Some(n), .. } => {
-            format!("after {n} payload bytes from the remote side, its packets stop arriving")
-        }
-        Action::FreezeAfter { packets, .. } => {
-            format!("after {} packets from the remote side, its packets stop arriving", packets.unwrap_or(0))
+        Action::FreezeAfter { bytes, packets, direction } => {
+            let budget = match bytes {
+                Some(n) => format!("{n} payload bytes"),
+                None => format!("{} packets with data", packets.unwrap_or(0)),
+            };
+            match direction {
+                Direction::Download => {
+                    format!("after {budget} from the remote side, its packets stop arriving")
+                }
+                Direction::Upload => format!("after {budget} from the local side, its packets stop arriving"),
+                Direction::Both => format!("after {budget} in both directions, the flow goes silent"),
+            }
         }
         Action::BlockAddress { allow_icmp } => format!(
             "outgoing packets drop; replies to connections the address opened become RST/ACK; ICMP {}",

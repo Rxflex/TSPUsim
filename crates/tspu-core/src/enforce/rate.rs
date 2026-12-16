@@ -61,36 +61,44 @@ impl Enforcer for Throttle {
     }
 }
 
-/// The "16 KB" freeze: the remote side passes up to a budget, then goes
-/// silent for the rest of the connection. Local packets keep passing, so the
-/// client sees a hung transfer, not a reset.
+/// The "16 KB" freeze: `direction` passes up to a budget, then goes silent
+/// for the rest of the connection. With the default, download, local
+/// packets keep passing, so the client sees a hung transfer, not a reset.
 #[derive(Debug)]
 pub struct FreezeAfter {
     limit: u64,
     by_packets: bool,
+    direction: Direction,
     passed: u64,
     frozen: bool,
 }
 
 impl FreezeAfter {
-    /// Freezes after this many payload bytes from the remote side.
-    pub fn bytes(limit: u64) -> Self {
-        Self { limit, by_packets: false, passed: 0, frozen: false }
+    /// Freezes after this many payload bytes in `direction`.
+    pub fn bytes(limit: u64, direction: Direction) -> Self {
+        Self { limit, by_packets: false, direction, passed: 0, frozen: false }
     }
 
-    /// Freezes after this many packets from the remote side.
-    pub fn packets(limit: u64) -> Self {
-        Self { limit, by_packets: true, passed: 0, frozen: false }
+    /// Freezes after this many packets with payload in `direction`.
+    pub fn packets(limit: u64, direction: Direction) -> Self {
+        Self { limit, by_packets: true, direction, passed: 0, frozen: false }
     }
 }
 
 impl Enforcer for FreezeAfter {
     fn apply(&mut self, p: &PacketContext) -> Treatment {
-        if p.sender == Side::Local {
+        if !self.direction.covers(p.sender == Side::Local) {
             return Treatment::Pass;
         }
-        let len = if self.by_packets { 1 } else { p.payload_len as u64 };
-        if self.frozen || self.passed + len > self.limit {
+        if self.frozen {
+            return Treatment::Drop;
+        }
+        let len = match (self.by_packets, p.payload_len) {
+            (_, 0) => 0,
+            (true, _) => 1,
+            (false, n) => n as u64,
+        };
+        if self.passed + len > self.limit {
             self.frozen = true;
             return Treatment::Drop;
         }
