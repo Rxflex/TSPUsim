@@ -70,7 +70,7 @@ fn a_duplicate_fragment_discards_the_queue() {
 fn an_incomplete_queue_is_dropped_after_five_seconds() {
     let mut e = engine(BASE);
     let held = e.process(&fragment(4, 0, false, 64), at(0));
-    assert!(e.sweep(at(4_900)).released.is_empty());
+    assert_eq!(e.sweep(at(4_900)).released, Vec::new());
     assert_eq!(e.sweep(at(5_000)).released, vec![Released { id: held.id, verdict: Verdict::Drop }]);
     assert_eq!(e.held(), 0);
 }
