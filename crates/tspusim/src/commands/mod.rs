@@ -1,0 +1,47 @@
+//! One module per subcommand.
+
+mod analyze;
+#[cfg(target_os = "linux")]
+mod inline;
+mod profile;
+
+use crate::cli::Command;
+use crate::report::Totals;
+use anyhow::{Context, Result};
+use std::path::Path;
+use tspu_core::{Policy, Verdict};
+
+/// Runs a parsed subcommand.
+pub fn run(command: Command) -> Result<()> {
+    match command {
+        Command::Analyze { capture, profile, format, after } => {
+            analyze::Analyze { capture, after, policy: load(&profile)?, format }.run()
+        }
+        #[cfg(target_os = "linux")]
+        Command::Inline { queue, profile, format } => {
+            inline::Inline { queue, policy: load(&profile)?, format }.run()
+        }
+        #[cfg(not(target_os = "linux"))]
+        Command::Inline { .. } => anyhow::bail!("inline mode needs Linux NFQUEUE"),
+        Command::Profile { profile } => {
+            profile::describe(&load(&profile)?);
+            Ok(())
+        }
+    }
+}
+
+fn load(path: &Path) -> Result<Policy> {
+    Policy::load(path).with_context(|| format!("profile {}", path.display()))
+}
+
+impl Totals {
+    /// Counts one verdict.
+    pub fn count(&mut self, verdict: &Verdict) {
+        self.packets += 1;
+        match verdict {
+            Verdict::Accept => self.accepted += 1,
+            Verdict::Drop => self.dropped += 1,
+            Verdict::Replace(_) => self.rewritten += 1,
+        }
+    }
+}

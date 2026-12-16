@@ -1,0 +1,69 @@
+use tspu_core::Policy;
+use tspu_core::policy::{Action, Condition, Trigger};
+
+/// Prints a profile's rules in plain language.
+pub fn describe(p: &Policy) {
+    println!("{} — {}\n", p.info.name, p.info.description);
+    let i = &p.inspection;
+    println!(
+        "Inspection: {} payload packets per flow; unknown payload over {} B stops it; remote side {}; remote-opened flows {}.",
+        i.window,
+        i.unknown_abort_bytes,
+        if i.inspect_remote { "inspected" } else { "not inspected" },
+        if i.local_initiator_only { "ignored" } else { "inspected" },
+    );
+    let t = &p.conntrack;
+    println!(
+        "Timeouts: SYN-SENT {} s, SYN-RECEIVED {} s, ESTABLISHED {} s, closing {} s, datagram {} s.\n",
+        t.syn_sent, t.syn_received, t.established, t.closing, t.datagram
+    );
+    for rule in &p.rules {
+        println!("[{}] {}", rule.id, rule.title);
+        println!("  when:    {}", trigger(&rule.trigger, rule.when));
+        println!("  then:    {}", action(&rule.action));
+        if let Some(r) = rule.reference.as_deref().and_then(|k| p.references.get(k)) {
+            println!("  source:  {} <{}>", r.title, r.url);
+        }
+    }
+}
+
+fn trigger(t: &Trigger, when: Condition) -> String {
+    let base = match t {
+        Trigger::Sni { .. } => "a TLS ClientHello carries a listed SNI".to_owned(),
+        Trigger::HttpHost { .. } => "an HTTP request carries a listed Host".to_owned(),
+        Trigger::QuicV1 { port, min_len } => {
+            format!("a QUIC v1 packet of at least {min_len} B goes to UDP/{port}")
+        }
+        Trigger::Destination { subnets, .. } => {
+            format!("a flow opens to {} listed prefix(es)", subnets.len())
+        }
+        Trigger::Outside { subnets } => {
+            format!("a flow opens to anything outside {} allowed prefix(es)", subnets.len())
+        }
+    };
+    match when {
+        Condition::Normal => base,
+        Condition::RoleConfused => format!("{base}, after the remote side sent its own SYN"),
+        Condition::Always => format!("{base}, whatever the handshake"),
+    }
+}
+
+fn action(a: &Action) -> String {
+    match a {
+        Action::RstResponse { hold_secs } => {
+            format!("remote packets become RST/ACK ({hold_secs} s idle hold)")
+        }
+        Action::DropAfter { packets, hold_secs } => {
+            format!("{packets} packets pass, then all drop ({hold_secs} s)")
+        }
+        Action::Drop { hold_secs } => format!("all packets drop ({hold_secs} s)"),
+        Action::Throttle { rate_bytes, .. } => format!("policed to {rate_bytes} B/s"),
+        Action::FreezeAfter { bytes: Some(n), .. } => format!("remote side frozen after {n} B"),
+        Action::FreezeAfter { packets, .. } => {
+            format!("remote side frozen after {} packets", packets.unwrap_or(0))
+        }
+        Action::BlockAddress { allow_icmp } => {
+            format!("address blocked (ICMP {})", if *allow_icmp { "passes" } else { "drops" })
+        }
+    }
+}
