@@ -41,6 +41,13 @@ pub struct Exchange {
     /// Over TCP, cut the hello into two segments after this many bytes;
     /// 0 sends it whole.
     pub split: usize,
+    /// Send the second segment of a split hello before the first.
+    pub out_of_order: bool,
+    /// Cut the hello into two TLS records after this many bytes of the
+    /// handshake message; 0 keeps one record.
+    pub record_split: usize,
+    /// Offer Encrypted Client Hello with `sni` as the outer name.
+    pub ech: bool,
     /// Send a decoy hello with this server name first, as fake-hello tools
     /// do; empty sends none.
     pub fake_sni: String,
@@ -60,6 +67,9 @@ impl Default for Exchange {
             sni: "example.org".to_owned(),
             post_quantum: false,
             split: 0,
+            out_of_order: false,
+            record_split: 0,
+            ech: false,
             fake_sni: String::new(),
             client_bytes: 0,
             server_bytes: 32_768,
@@ -104,7 +114,8 @@ struct Builder<'a> {
 impl Builder<'_> {
     fn hello(&self, sni: &str, quic: bool) -> Vec<u8> {
         let alpn = if quic { vec!["h3".to_owned()] } else { vec!["h2".to_owned(), "http/1.1".to_owned()] };
-        client_hello(&HelloSpec { sni: sni.to_owned(), alpn, post_quantum: self.x.post_quantum, quic })
+        let ech = self.x.ech && sni == self.x.sni;
+        client_hello(&HelloSpec { sni: sni.to_owned(), alpn, post_quantum: self.x.post_quantum, quic, ech })
     }
 
     fn push(&mut self, from_client: bool, raw: Vec<u8>, note: String) {
@@ -153,12 +164,31 @@ impl Builder<'_> {
                 format!("decoy ClientHello, SNI {} ({} B)", self.x.fake_sni, fake.len()),
             );
         }
-        let real = record(&self.hello(&self.x.sni, false));
+        let message = self.hello(&self.x.sni, false);
+        let at = self.x.record_split.min(message.len());
+        let (real, records) = if at == 0 || at == message.len() {
+            (record(&message), "")
+        } else {
+            ([record(&message[..at]), record(&message[at..])].concat(), " in 2 TLS records")
+        };
         let cut = self.x.split.min(real.len());
         if cut == 0 || cut == real.len() {
-            self.segment(true, "AP", &real, format!("ClientHello, SNI {} ({} B)", self.x.sni, real.len()));
+            let note = format!("ClientHello{records}, SNI {} ({} B)", self.x.sni, real.len());
+            self.segment(true, "AP", &real, note);
+        } else if self.x.out_of_order {
+            let base = self.cseq;
+            self.cseq = base.wrapping_add(u32::try_from(cut).unwrap_or(0));
+            self.segment(
+                true,
+                "AP",
+                &real[cut..],
+                format!("ClientHello part 2, sent first ({} B)", real.len() - cut),
+            );
+            self.cseq = base;
+            self.segment(true, "AP", &real[..cut], format!("ClientHello part 1, sent second ({cut} B)"));
+            self.cseq = base.wrapping_add(u32::try_from(real.len()).unwrap_or(0));
         } else {
-            self.segment(true, "AP", &real[..cut], format!("ClientHello part 1 ({cut} B)"));
+            self.segment(true, "AP", &real[..cut], format!("ClientHello{records} part 1 ({cut} B)"));
             self.segment(true, "AP", &real[cut..], format!("ClientHello part 2 ({} B)", real.len() - cut));
         }
         self.data(true, self.x.client_bytes);

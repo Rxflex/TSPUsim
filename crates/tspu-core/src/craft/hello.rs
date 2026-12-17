@@ -12,6 +12,9 @@ pub struct HelloSpec {
     pub post_quantum: bool,
     /// Add QUIC transport parameters.
     pub quic: bool,
+    /// Offer Encrypted Client Hello: the `sni` becomes the outer name and an
+    /// `encrypted_client_hello` extension carries a stand-in inner hello.
+    pub ech: bool,
 }
 
 const CIPHERS: [u16; 15] = [
@@ -94,6 +97,16 @@ fn extensions(spec: &HelloSpec) -> Vec<u8> {
     ext(&mut out, 0x0033, &with_u16_len(&shares));
     ext(&mut out, 0x002d, &[1, 1]);
     ext(&mut out, 0x002b, &[2, 0x03, 0x04]);
+    if spec.ech {
+        // Outer hello: HKDF-SHA256 with AES-128-GCM, config id 7, a 32-byte
+        // key share and a stand-in ciphertext.
+        let mut body = vec![0, 0x00, 0x01, 0x00, 0x01, 7];
+        body.extend(u16_len(32));
+        body.extend((0u8..32).map(|i| i ^ 0x3c));
+        body.extend(u16_len(208));
+        body.extend((0..208u16).map(|i| i.to_be_bytes()[1].wrapping_mul(29)));
+        ext(&mut out, 0xfe0d, &body);
+    }
     if spec.quic {
         // initial_max_data and an empty initial_source_connection_id.
         ext(&mut out, 0x0039, &[0x04, 0x04, 0x80, 0x10, 0x00, 0x00, 0x0f, 0x00]);

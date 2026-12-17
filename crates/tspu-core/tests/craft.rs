@@ -59,3 +59,51 @@ fn a_decoy_first_hello_decides_the_flow() {
     };
     assert!(!fired(&run("community-2026.toml", &x).0).contains(&"quic-sni"));
 }
+
+/// The field study's bypasses, through the profile measured with them.
+mod field {
+    use super::{Exchange, fired, run};
+
+    const DC: &str = "datacenter-2026.toml";
+
+    fn untouched(x: &Exchange) -> bool {
+        fired(&run(DC, x).0).is_empty()
+    }
+
+    fn hello(sni: &str) -> Exchange {
+        Exchange {
+            sni: sni.into(),
+            server: [203, 0, 113, 200].into(),
+            server_bytes: 4096,
+            ..Exchange::default()
+        }
+    }
+
+    #[test]
+    fn a_split_hello_is_joined_unless_the_halves_arrive_out_of_order() {
+        let split = Exchange { split: 100, post_quantum: true, ..hello("twitter.com") };
+        assert_eq!(fired(&run(DC, &split).0), ["sni-block"]);
+        let swapped = Exchange { out_of_order: true, ..split };
+        assert!(untouched(&swapped));
+    }
+
+    #[test]
+    fn two_tls_records_hide_the_name() {
+        let x = Exchange { record_split: 40, ..hello("twitter.com") };
+        assert!(untouched(&x));
+    }
+
+    #[test]
+    fn the_sni_list_stays_on_port_443() {
+        let x = Exchange { port: 8443, ..hello("twitter.com") };
+        assert!(untouched(&x));
+    }
+
+    #[test]
+    fn ech_is_refused_only_with_cloudflares_outer_name() {
+        let cf = |sni: &str, ech| Exchange { server: [203, 0, 113, 10].into(), ech, ..hello(sni) };
+        assert_eq!(fired(&run(DC, &cf("cloudflare-ech.com", true)).0), ["ech"]);
+        assert!(untouched(&cf("cloudflare-ech.com", false)));
+        assert!(untouched(&cf("example.com", true)));
+    }
+}
