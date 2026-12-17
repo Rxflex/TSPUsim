@@ -73,6 +73,13 @@
               <button type="button" class="btn" data-size="sm" data-variant="outline" data-preset="bridge">2026 mobile bridge</button>
               <button type="button" class="btn" data-size="sm" data-variant="outline" data-preset="mobile">2026 mobile, other SNI</button>
             </div>
+            <div class="presets" role="group" aria-label="Field study presets">
+              <button type="button" class="btn" data-size="sm" data-variant="outline" data-preset="dc">Measured: split hello</button>
+              <button type="button" class="btn" data-size="sm" data-variant="outline" data-preset="disorder">Halves out of order</button>
+              <button type="button" class="btn" data-size="sm" data-variant="outline" data-preset="records">Two TLS records</button>
+              <button type="button" class="btn" data-size="sm" data-variant="outline" data-preset="borrowed">Borrowed SNI on hosting</button>
+              <button type="button" class="btn" data-size="sm" data-variant="outline" data-preset="ech">ECH to Cloudflare</button>
+            </div>
             <form id="craft" class="grid-form">
               <div role="group" class="field wide">
                 <label for="sni">Server name (SNI)</label>
@@ -98,6 +105,10 @@
                 <input id="split" name="split" type="number" min="0" value="0">
               </div>
               <div role="group" class="field">
+                <label for="record_split">Split into TLS records after (bytes)</label>
+                <input id="record_split" name="record_split" type="number" min="0" value="0">
+              </div>
+              <div role="group" class="field">
                 <label for="fake_sni">Decoy hello SNI</label>
                 <input id="fake_sni" name="fake_sni" type="text" placeholder="none">
               </div>
@@ -112,6 +123,14 @@
               <div role="group" class="field wide" data-orientation="horizontal">
                 <input type="checkbox" id="post_quantum" name="post_quantum" role="switch" class="input">
                 <label for="post_quantum">Post-quantum key share (hello no longer fits one packet)</label>
+              </div>
+              <div role="group" class="field wide" data-orientation="horizontal">
+                <input type="checkbox" id="out_of_order" name="out_of_order" role="switch" class="input">
+                <label for="out_of_order">Send the second half of a split hello first</label>
+              </div>
+              <div role="group" class="field wide" data-orientation="horizontal">
+                <input type="checkbox" id="ech" name="ech" role="switch" class="input">
+                <label for="ech">Offer Encrypted Client Hello (the SNI becomes the outer name)</label>
               </div>
             </form>
           </div>

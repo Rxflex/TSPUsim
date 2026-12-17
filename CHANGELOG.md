@@ -7,6 +7,9 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Playground: send the halves of a split hello out of order, cut the hello
+  into two TLS records, offer ECH, and five presets that replay the field
+  study on `datacenter-2026`.
 - A full field study of the ТСПУ from a VPS in a Russian datacenter
   (December 2026) in `docs/field-study/`: name lists and where they apply,
   how the box parses flows, the per-port payload classifier, rules for

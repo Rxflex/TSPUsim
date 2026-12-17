@@ -25,6 +25,9 @@ Nothing leaves the page.
   | Transport | TLS over TCP, or QUIC v1 (the Initial is encrypted as a client's is) |
   | Server address, port | where the flow goes; address rules match on these |
   | Split hello after | cut the TLS record into two TCP segments |
+  | Second half first | send the second segment of a split hello before the first |
+  | Split into TLS records after | cut the handshake message into two TLS records |
+  | Offer ECH | add an `encrypted_client_hello` extension; the SNI is the outer name |
   | Decoy hello SNI | send a hello with this name first, as fake-hello tools do |
   | Server sends, client sends | bytes after the handshake, for freezes, throttling and upload shaping |
   | Post-quantum key share | add a 1216-byte X25519MLKEM768 share: the hello spans two segments or two Initials |
@@ -33,7 +36,10 @@ Nothing leaves the page.
   hello that a 2022 box misses, QUIC with a decoy that decides the flow,
   the 16 KB freeze to hosting, and two 2026 mobile requests to a Russian
   address: with an allowed server name (a bridge) it passes, with another
-  it freezes.
+  it freezes. A second row replays the [field study](field-study/README.md)
+  on `datacenter-2026`: a split hello the box joins, the same halves out of
+  order and a hello in two TLS records (both pass), a borrowed
+  `www.microsoft.com` towards foreign hosting, and Cloudflare's ECH.
 - **Replay a capture.** pcap or pcapng, with Ethernet, Linux cooked or raw IP
   frames, up to 64 MB. *Use the lab sample capture* loads
   `examples/lab-sample.pcap`. Subscriber addresses must be inside the

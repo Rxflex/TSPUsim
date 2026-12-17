@@ -6,13 +6,19 @@ const $ = (id) => document.getElementById(id);
 const MAX_ROWS = 2000;
 const MAX_CAPTURE = 64 * 1024 * 1024;
 
+const BASE = { carrier: "tcp", port: 443, split: 0, out_of_order: false, record_split: 0, ech: false, fake_sni: "", post_quantum: false, server_bytes: 32768, client_bytes: 0 };
 const PRESETS = {
-  blocked: { profile: "tspu-2022.toml", sni: "twitter.com", carrier: "tcp", server: "198.51.100.7", split: 0, fake_sni: "", post_quantum: false, server_bytes: 32768 },
-  split: { profile: "tspu-2022.toml", sni: "instagram.com", carrier: "tcp", server: "198.51.100.7", split: 100, fake_sni: "", post_quantum: true, server_bytes: 32768 },
-  quic: { profile: "community-2026.toml", sni: "x.com", carrier: "quic", server: "203.0.113.10", split: 0, fake_sni: "www.google.com", post_quantum: false, server_bytes: 8192 },
-  hosting: { profile: "community-2026.toml", sni: "example.org", carrier: "tcp", server: "198.51.100.7", split: 0, fake_sni: "", post_quantum: false, server_bytes: 65536 },
-  bridge: { profile: "tspu-2026-mobile.toml", sni: "ok.ru", carrier: "tcp", server: "203.0.113.66", split: 0, fake_sni: "", post_quantum: true, server_bytes: 65536 },
-  mobile: { profile: "tspu-2026-mobile.toml", sni: "example.org", carrier: "tcp", server: "203.0.113.66", split: 0, fake_sni: "", post_quantum: true, server_bytes: 65536 },
+  blocked: { profile: "tspu-2022.toml", sni: "twitter.com", server: "198.51.100.7" },
+  split: { profile: "tspu-2022.toml", sni: "instagram.com", server: "198.51.100.7", split: 100, post_quantum: true },
+  quic: { profile: "community-2026.toml", sni: "x.com", carrier: "quic", server: "203.0.113.10", fake_sni: "www.google.com", server_bytes: 8192 },
+  hosting: { profile: "community-2026.toml", sni: "example.org", server: "198.51.100.7", server_bytes: 65536 },
+  bridge: { profile: "tspu-2026-mobile.toml", sni: "ok.ru", server: "203.0.113.66", post_quantum: true, server_bytes: 65536 },
+  mobile: { profile: "tspu-2026-mobile.toml", sni: "example.org", server: "203.0.113.66", post_quantum: true, server_bytes: 65536 },
+  dc: { profile: "datacenter-2026.toml", sni: "twitter.com", server: "203.0.113.200", split: 100, post_quantum: true },
+  disorder: { profile: "datacenter-2026.toml", sni: "twitter.com", server: "203.0.113.200", split: 100, out_of_order: true, post_quantum: true },
+  records: { profile: "datacenter-2026.toml", sni: "twitter.com", server: "203.0.113.200", record_split: 40 },
+  borrowed: { profile: "datacenter-2026.toml", sni: "www.microsoft.com", server: "198.51.100.7" },
+  ech: { profile: "datacenter-2026.toml", sni: "cloudflare-ech.com", server: "203.0.113.10", ech: true },
 };
 
 let shipped = [];
@@ -38,7 +44,7 @@ function selectProfile(path) {
 }
 
 function applyPreset(name) {
-  const preset = PRESETS[name];
+  const preset = { ...BASE, ...PRESETS[name] };
   selectProfile(preset.profile);
   for (const [key, value] of Object.entries(preset)) {
     const input = $(key);
@@ -59,6 +65,9 @@ function exchange() {
     port: num("port"),
     server: String(f.get("server") || "").trim(),
     split: num("split"),
+    out_of_order: $("out_of_order").checked,
+    record_split: num("record_split"),
+    ech: $("ech").checked,
     fake_sni: String(f.get("fake_sni") || "").trim(),
     server_bytes: Math.min(num("server_bytes"), 4_000_000),
     client_bytes: Math.min(num("client_bytes"), 4_000_000),
