@@ -20,7 +20,7 @@ not "this is what every box does".
 | [blocking.md](blocking.md) | The name lists: SNI on 443, TLS on port 80, HTTP Host, QUIC, YouTube, ECH; how names are matched; the full tables of what was blocked and what passed |
 | [parsing.md](parsing.md) | How the box reads a flow: TCP reassembly, TLS records, decoys, IP fragments, which packet it drops, how long a block lasts, how deep it looks, connection tracking, where it sits on the path |
 | [classifier.md](classifier.md) | Traffic without a name: the random-payload flag per server port, broken handshakes, VPN protocols, SSH, Tor, handshake bursts |
-| [hosting.md](hosting.md) | Rules that depend on the server's network: the 25-packet freeze, borrowed names on foreign hosting, a server whose data never passes |
+| [hosting.md](hosting.md) | Rules that depend on the server's network: the 25-packet freeze and the names that lift it, borrowed names, what Reality, SelfSteal and VPN tunnels run into, a server whose data never passes |
 | [addresses.md](addresses.md) | Address blocks (Telegram), DNS, DoT and DoH |
 
 ## What the box does, in one table
@@ -34,9 +34,9 @@ not "this is what every box does".
 | Listed SNI in a QUIC v1 or draft-29 Initial | UDP, any port | silent drop | `quic-sni` |
 | YouTube names | towards Google addresses only | silent drop | `youtube-google` |
 | ECH offered with `cloudflare-ech.com` as outer name | towards Cloudflare | silent drop | `ech` |
-| Popular Russian and Western names | towards foreign hosting (Hetzner, Vultr, OVH), any port | silent drop | `sni-address` |
+| Popular Russian and Western names | towards foreign hosting (Hetzner, Vultr, OVH), any port, TLS and QUIC | silent drop | `sni-address`, `sni-address-apex` |
 | Random-looking first payload of 100 B or more | any server, any port, both ways | the third and later such flows to one server port within seconds are dropped; the port stays flagged for 30–60 s | `fully-encrypted` |
-| About 25 packets with data | flows opened from inside to foreign hosting | both directions go silent, no RST | `freeze-25` |
+| About 25 packets with data | flows opened from inside to foreign hosting, unless the SNI or Host is on a case-sensitive spare list (`*.samsung.com`, `www.nvidia.com`, `wikipedia.org`…) | both directions go silent, no RST | `freeze-25` |
 | Handshake passes, data never does | one OVH address | every packet with data dropped | `data-ban` |
 | Telegram data centres | all TCP ports | SYN times out, ping works | `telegram` |
 | DNS, DoT, DoH | everywhere | untouched | none |
@@ -115,6 +115,7 @@ mobile lines are the most useful next step.
 | Draft-29 Initials are read | draft-29 is decrypted with its own salt |
 | IP fragments pass | the box does not reassemble fragments for inspection |
 | Freeze counts packets with data both ways | `freeze-after` with `packets` and `direction = "both"` |
+| Some names lift the freeze, as sent | `spare` on a rule, with `case_sensitive = true` |
 | Handshake passes, data does not | the `drop-payload` action |
 
 Tests for each of these are in `crates/tspu-core/tests/measured.rs` and

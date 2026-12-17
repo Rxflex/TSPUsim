@@ -74,6 +74,63 @@ and OVH are; Cloudflare, Fastly, Google, AWS S3 and Selectel are not.
 Linode could not be tested (it did not answer from France either).
 DigitalOcean's speed test names no longer resolve.
 
+## Names that lift the freeze
+
+The freeze is not for every flow to foreign hosting. A TLS 1.3 session to
+our OVH server, 300 KB down in 1,400-byte records, ten seconds, by the name
+in the SNI (probe `disguise`, repeated three times for the surprising ones):
+
+| SNI | Result |
+|---|---|
+| `www.samsung.com`, `img.samsung.com`, `a.b.samsung.com` | all 300 KB, never frozen |
+| `www.nvidia.com`, `intel.com`, `www.intel.com`, `www.dell.com`, `www.sony.com`, `www.asus.com`, `www.lenovo.com`, `www.oracle.com`, `www.cisco.com`, `www.tesla.com`, `www.twitch.tv` | not frozen |
+| `wikipedia.org`, `www.` and `ru.wikipedia.org`, `bing.com`, `www.bing.com`, `youtube.com`, `www.youtube.com`, `avito.ru`, `www.avito.ru`, `tinkoff.ru`, `www.tinkoff.ru` | not frozen |
+| no SNI, `example.com`, `example.org`, a random name, the server's own name | frozen after 18 records |
+| `www.paypal.com`, `www.lovelive-anime.jp`, `cloudflare.com`, `discord.gg`, `www.speedtest.net`, `www.instagram.com` | frozen |
+| `sberbank.ru`, `rutube.ru`, `max.ru`, `web.max.ru`, `kinopoisk.ru`, `x5.ru`, `speedtest.selectel.ru` | frozen |
+| `WWW.SAMSUNG.COM`, `Www.Samsung.Com` | frozen, three times out of three |
+
+Eighteen records of 1,400 B plus the handshake are the same ~25 packets as
+the plain download. So there is a second list, of names that **spare** a
+flow from the freeze. It is matched on subdomains (`*.samsung.com`) and,
+unlike the SNI blocklist, **case-sensitively**: the upper-case spelling of a
+spared name is frozen, while `TWITTER.COM` is blocked like `twitter.com`.
+
+The same list works over the other carriers. A QUIC Initial with
+`www.samsung.com` or `www.nvidia.com`, then 39 more datagrams on the flow:
+all 40 echoed; with `example.com`, 12. An HTTP request with
+`Host: www.samsung.com`, then 39 echoes: all 40; with `example.com`, 12.
+
+The bare names behave differently: `samsung.com` and `nvidia.com` are
+dropped at the hello like the borrowed names below, while `www.samsung.com`
+and `www.nvidia.com` are spared. `samsung.com.ru`, a name that belongs to
+nobody, was dropped too, three times; we have no rule that explains it.
+
+In the profile: `spare` on `freeze-25` (case-sensitive), and
+`sni-address-apex` for the two bare names.
+
+## Tunnels on foreign hosting
+
+What this means for tools that dress as TLS or QUIC, from the box's side.
+None of this depends on the tool: the box sees a hello and then encrypted
+records.
+
+| Setup | What the box does |
+|---|---|
+| Reality with a target on the borrowed list (`www.microsoft.com`, `dl.google.com`, `www.apple.com`) | drops the hello, over TCP and QUIC |
+| Reality with a target on the spare list (`www.samsung.com`) | lets it through and never freezes it |
+| Reality with a target on neither list (`www.paypal.com`, `www.lovelive-anime.jp`) | lets the hello through, freezes the flow after ~25 packets |
+| SelfSteal: the server's own name, its own certificate | the name is on no list: frozen after ~25 packets |
+| Trojan, ShadowTLS, plain TLS with any other name | as above, by name |
+| Hysteria, TUIC and other QUIC tunnels | the same lists, read from the QUIC Initial |
+| WireGuard, OpenVPN, AmneziaWG over UDP | no name to spare them: frozen after 12 datagrams each way |
+| Shadowsocks and other random-looking payloads | the per-port flag on the third flow ([classifier.md](classifier.md)), then the freeze |
+
+The freeze counts per flow: a new source port starts again at zero (a
+second UDP flow right after the first got its 12 datagrams too). Tools that
+spread a session over many short flows keep working at a lower rate; the
+classifier's flag then catches those that look random.
+
 ## Borrowed names on foreign hosting
 
 Tools like Reality and many VPN setups put a well-known name in the SNI
@@ -106,7 +163,11 @@ hosting, not a check of each name against its real addresses: names off
 the list pass from anywhere.
 
 Unlike the SNI blocklist, this check is not tied to port 443 (it worked on
-47801). Flows from France to the Russian VPS were checked too: `vk.com`
+47801 and 47806), and it reads QUIC Initials too: `www.microsoft.com` and
+`dl.google.com` in a QUIC v1 Initial were dropped. December runs added
+`www.amazon.com`, `www.apple.com`, `yandex.ru`, `ozon.ru`, `www.ozon.ru`,
+`gosuslugi.ru`, `www.whatsapp.com`, `web.telegram.org` and
+`rr1.googlevideo.com` to the dropped names. Flows from France to the Russian VPS were checked too: `vk.com`
 was dropped twice, `microsoft.com` once out of two. Popular Reality
 targets such as `www.microsoft.com` and `dl.google.com` are on the list;
 `www.lovelive-anime.jp` and the vendor sites above were not.

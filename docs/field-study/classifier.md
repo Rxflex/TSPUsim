@@ -118,7 +118,11 @@ times each, with the server answering in kind:
 
 Nothing blocked VPN handshakes by signature on this line, so the profile
 has no `vpn-handshake` rule. UDP flows to foreign hosting are still
-subject to the [freeze](hosting.md#the-25-packet-freeze). Mobile and
+subject to the [freeze](hosting.md#the-25-packet-freeze): 40 datagrams of
+148 B to our OVH server, one at a time, got 12 echoes, and so did a second
+flow from a new source port right after. A WireGuard or OpenVPN tunnel
+there has no name to [lift the freeze](hosting.md#names-that-lift-the-freeze)
+and dies after a dozen packets each way. Mobile and
 residential lines are reported to block WireGuard and OpenVPN; we could
 not test those.
 

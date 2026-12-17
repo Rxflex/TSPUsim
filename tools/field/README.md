@@ -10,16 +10,16 @@ operators and access types are what the model needs most.
 
 | Script | Runs on | Does |
 |---|---|---|
-| `server.py` | a server of yours **outside** Russia | echoes TCP and UDP, serves downloads on request |
+| `server.py` | a server of yours **outside** Russia | echoes TCP and UDP, serves downloads on request, also inside TLS |
 | `probe.py` | the line **inside** Russia you want to measure | sends the probes, prints a Markdown report |
-| `common.py`, `split.py`, `quic.py`, `raw.py` | next to `probe.py` | shared helpers, split hellos, hand-built QUIC Initials, raw packets |
+| `common.py`, `split.py`, `quic.py`, `disguise.py`, `raw.py` | next to `probe.py` | shared helpers, split hellos, hand-built QUIC Initials, tunnel look-alikes, raw packets |
 
 ## Run
 
 On your server outside Russia (open the ports in its firewall):
 
 ```bash
-python3 server.py --tcp 80,443,8443,47801,47802,47804,47805 --udp 47803
+python3 server.py --tcp 80,443,8443,47801,47802,47804,47805 --udp 47803 --tls 47806
 ```
 
 If ports 80 or 443 are taken by a web server, leave them out: any server
@@ -45,6 +45,7 @@ A full run takes about five minutes, most of it waiting for timeouts.
 | `quic` | client Initials for QUIC v1, v2 and draft-29, built by hand, to 1.1.1.1:443 and your server's UDP port | [QUIC](../../docs/field-study/blocking.md#quic) |
 | `flag` | eight random 400-byte first payloads to one port, then short ones | [the per-port flag](../../docs/field-study/classifier.md#random-looking-first-payloads) |
 | `freeze` | a 300 KB download in 1,400 and 300-byte writes | [the 25-packet freeze](../../docs/field-study/hosting.md#the-25-packet-freeze) |
+| `disguise` | what Reality, SelfSteal, Hysteria and WireGuard show the box: a TLS 1.3 download from your server's TLS port with listed, spared, unknown and own names; the same names in QUIC Initials; UDP flows | [names that lift the freeze](../../docs/field-study/hosting.md#names-that-lift-the-freeze), [tunnels](../../docs/field-study/hosting.md#tunnels-on-foreign-hosting) |
 | `dns` | A queries to 8.8.8.8 | [DNS](../../docs/field-study/addresses.md#dns) |
 | `addr` | TCP to Telegram data centres; borrowed names towards your server | [addresses.md](../../docs/field-study/addresses.md), [borrowed names](../../docs/field-study/hosting.md#borrowed-names-on-foreign-hosting) |
 | `raw` | with root and scapy: hello halves out of order and an `example.com` decoy with a low TTL to 1.1.1.1:443, the hop count, the hello in IP fragments to your server's 443 | [parsing.md](../../docs/field-study/parsing.md) |
@@ -91,7 +92,10 @@ each fills its own segment, and draft-29 Initials are read. The `raw`
 test, run twice: the halves out of order passed for `twitter.com`, the
 server was 7 to 8 hops away, decoys with TTL 1 and 2 left the hello
 dropped and TTL 3 and up let it through, so the box sits between hops 2
-and 3, as in the study; fragmented hellos passed for both names.
+and 3, as in the study; fragmented hellos passed for both names. The `disguise`
+test found the spare list: `www.samsung.com` downloaded all 300 KB, while
+no SNI, `example.com`, the server's own name and a random name froze after
+18 records and `www.microsoft.com` and `dl.google.com` were dropped.
 
 ## What it does not do
 
