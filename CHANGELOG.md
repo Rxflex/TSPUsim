@@ -7,6 +7,8 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Field probe `raw` (root and scapy): hello halves out of order,
+  low-TTL decoys with the hop count, and IP fragments.
 - Field probes `split` and `quic`: a hello in segments, slow segments and
   TLS records, and hand-built QUIC v1, v2 and draft-29 Initials.
 - QUIC draft-29 Initials are decrypted and read, as the probes found in the

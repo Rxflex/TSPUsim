@@ -1,7 +1,8 @@
 # Field probes
 
 Small Python scripts (standard library only, Python 3.10+; the QUIC
-test also needs the `cryptography` package) that repeat
+test also needs the `cryptography` package, the raw test root and
+`scapy`) that repeat
 the core tests of the [field study](../../docs/field-study/README.md) from
 any line in Russia: home, mobile or a datacenter. Run them, and send the
 report with the *Behaviour report* issue template; reports from other
@@ -11,7 +12,7 @@ operators and access types are what the model needs most.
 |---|---|---|
 | `server.py` | a server of yours **outside** Russia | echoes TCP and UDP, serves downloads on request |
 | `probe.py` | the line **inside** Russia you want to measure | sends the probes, prints a Markdown report |
-| `common.py`, `split.py`, `quic.py` | next to `probe.py` | shared helpers, split hellos, hand-built QUIC Initials |
+| `common.py`, `split.py`, `quic.py`, `raw.py` | next to `probe.py` | shared helpers, split hellos, hand-built QUIC Initials, raw packets |
 
 ## Run
 
@@ -46,6 +47,18 @@ A full run takes about five minutes, most of it waiting for timeouts.
 | `freeze` | a 300 KB download in 1,400 and 300-byte writes | [the 25-packet freeze](../../docs/field-study/hosting.md#the-25-packet-freeze) |
 | `dns` | A queries to 8.8.8.8 | [DNS](../../docs/field-study/addresses.md#dns) |
 | `addr` | TCP to Telegram data centres; borrowed names towards your server | [addresses.md](../../docs/field-study/addresses.md), [borrowed names](../../docs/field-study/hosting.md#borrowed-names-on-foreign-hosting) |
+| `raw` | with root and scapy: hello halves out of order and an `example.com` decoy with a low TTL to 1.1.1.1:443, the hop count, the hello in IP fragments to your server's 443 | [parsing.md](../../docs/field-study/parsing.md) |
+
+The `raw` test runs its own TCP handshakes on source ports
+61000-61999. While it runs it adds an iptables rule that keeps the
+kernel from resetting those flows, and removes it at the end:
+
+```bash
+iptables -I OUTPUT -p tcp --tcp-flags RST RST --sport 61000:61999 -j DROP
+```
+
+Without root or scapy the test is skipped. A decoy that passes the box
+at the lowest TTL tells how many hops away the box is.
 
 Results: `ok` the other end answered, `drop` silence until the 6 s
 timeout, `reset` an RST came back, `closed` the server closed without
@@ -74,13 +87,17 @@ dropped on 443 and passed on 8443 and 47801; the flag read
 `www.microsoft.com` and `dl.google.com` were dropped towards OVH and
 `www.samsung.com` was not. The `split` and `quic` tests, three tries each,
 found two things the first run had missed: two TLS records are joined when
-each fills its own segment, and draft-29 Initials are read.
+each fills its own segment, and draft-29 Initials are read. The `raw`
+test, run twice: the halves out of order passed for `twitter.com`, the
+server was 7 to 8 hops away, decoys with TTL 1 and 2 left the hello
+dropped and TTL 3 and up let it through, so the box sits between hops 2
+and 3, as in the study; fragmented hellos passed for both names.
 
 ## What it does not do
 
-No raw packets, so no out-of-order segments, low-TTL decoys or IP
-fragments; those need scapy, and the field study describes how they were
-run. Cloudflare does not answer QUIC v2, so only the run against your own
+The raw test does not try fake packets with bad checksums or sequence
+numbers, or other desync methods; the field study describes those it
+tried. Cloudflare does not answer QUIC v2, so only the run against your own
 server says anything about v2. The probes only talk to 1.1.1.1, 8.8.8.8,
 three Telegram addresses and your own server.
 

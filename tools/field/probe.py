@@ -5,9 +5,9 @@
 Repeats the core tests of docs/field-study against public services and a
 server of your own outside Russia that runs server.py. Prints a Markdown
 report; --json also writes the raw results. Standard library only, except
-the QUIC test, which needs the cryptography package.
+the QUIC test (needs cryptography) and the raw test (needs root and scapy).
 
-  probe.py --server <your server> [--only sni,ports,split,host,quic,flag,freeze,dns,addr]
+  probe.py --server <your server> [--only sni,ports,split,host,quic,flag,freeze,dns,addr,raw]
 
 Every test is a pair: a listed name next to an innocent one. "ok" means the
 other end answered, "drop" means silence until the timeout, "reset" means
@@ -24,6 +24,7 @@ import time
 
 from common import INNOCENT, TIMEOUT, client_hello, connects, exchange
 from quic import test_quic
+from raw import test_raw
 from split import test_split
 
 SNI_NAMES = [
@@ -194,6 +195,7 @@ TESTS = {
     "freeze": test_freeze,
     "dns": test_dns,
     "addr": test_addr,
+    "raw": test_raw,
 }
 NEEDS_SERVER = {"ports", "host", "flag", "freeze"}
 
