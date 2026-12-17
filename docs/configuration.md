@@ -172,7 +172,7 @@ their next packet, as when an operator switches whitelist mode on.
 | `sni` | `domains`, `match` | a ClientHello's SNI matches |
 | `http-host` | `domains`, `match` | an HTTP request's `Host` matches |
 | `quic-v1` | `port` (443), `min_len` (1001) | a UDP payload to `port` starts with a QUIC v1 long header and is at least `min_len` bytes |
-| `quic-sni` | `domains`, `match` | the ClientHello of a decrypted QUIC v1 client Initial carries a matching SNI |
+| `quic-sni` | `domains`, `match` | the ClientHello of a decrypted QUIC v1 or draft-29 client Initial carries a matching SNI |
 | `client-hello` | | any ClientHello over TCP or QUIC, whatever its SNI, including the first segment of one that spans segments |
 | `tls-fingerprint` | `ja3`, `ja4` | a ClientHello over TCP or QUIC has a listed JA3 hash or JA4; a pattern ending in `*` matches by prefix |
 | `destination` | `subnets`, `ports` | a flow opens with the remote address in `subnets` (and port in `ports`, if set) |
@@ -191,7 +191,7 @@ connection ID (RFC 9001 §5.2), so the DPI can decrypt them. CRYPTO frames
 are joined in any order within one packet. A post-quantum ClientHello, as
 sent by current browsers and aioquic, needs two Initials; without
 `reassembly_bytes` its SNI is not read. Whether the real device joins
-Initials is not known. Versions other than 1 (draft-29, v2) are not read.
+Initials is not known. Draft-29 Initials are read as well; v2 is not.
 
 ### Fingerprints
 

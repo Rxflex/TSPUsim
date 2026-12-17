@@ -84,8 +84,8 @@ fn classify(flow: &mut Flow, p: &Packet<'_>, sender: Side, limit: usize) -> Find
         }
         finding
     } else {
-        flow.reassembly.extend_from_slice(p.payload);
-        let finding = inspect::classify_stream(&flow.reassembly);
+        flow.reassembly.push(p.payload);
+        let finding = inspect::classify_segments(&flow.reassembly.bytes, &flow.reassembly.ends);
         if !matches!(finding, Finding::TlsPartial { need, .. } if need <= limit) {
             flow.reassembly.clear();
         }

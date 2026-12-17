@@ -135,7 +135,7 @@ domains = ["twitter.com", "x.com", "instagram.com", "rutracker.org", "hetzner.co
 kind = "drop"
 hold_secs = 900
 
-# QUIC v1 on any UDP port; v2 and draft-29 are not read.
+# QUIC v1 and draft-29 on any UDP port; v2 is not read.
 [[rule]]
 id = "quic-sni"
 title = "QUIC SNI list, any UDP port"

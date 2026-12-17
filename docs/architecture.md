@@ -58,8 +58,9 @@ For every packet `Engine::process(bytes, time)`:
    ban runs out. Rules with a `ban` table add to the list when they fire;
    `Engine::sweep` forgets bans that ran out.
 4. **Inspect** (`inspect`, `engine/dpi`): while the flow's budget lasts,
-   payloads from the local side are classified: TLS ClientHello (strict,
-   single record), partial TLS record, HTTP request, decrypted QUIC v1
+   payloads from the local side are classified: TLS ClientHello (strict;
+   it continues in a second record only where a segment ended with the
+   first), partial TLS record, HTTP request, decrypted QUIC v1 or draft-29
    Initial (SNI or partial ClientHello), other QUIC v1 long header,
    WireGuard or OpenVPN handshake, or unknown. An unknown first payload
    from the client that looks random is classed as fully encrypted. An unknown payload over `unknown_abort_bytes` ends inspection;

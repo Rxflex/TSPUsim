@@ -94,6 +94,16 @@ mod field {
     }
 
     #[test]
+    fn records_are_joined_only_where_a_segment_ends_with_one() {
+        let records = |cut: usize| Exchange { record_split: 40, split: cut, ..hello("twitter.com") };
+        assert_eq!(fired(&run(DC, &records(45)).0), ["sni-block"], "each record in its own segment");
+        assert!(untouched(&records(48)), "the segment ends inside the second record");
+        let tiny = Exchange { record_split: 1, split: 6, ..hello("twitter.com") };
+        assert!(untouched(&tiny), "a record too short to hold the handshake header");
+        assert!(fired(&run("tspu-2022.toml", &records(45)).0).is_empty(), "no reassembly, no joining");
+    }
+
+    #[test]
     fn the_sni_list_stays_on_port_443() {
         let x = Exchange { port: 8443, ..hello("twitter.com") };
         assert!(untouched(&x));

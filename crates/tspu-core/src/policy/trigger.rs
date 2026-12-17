@@ -33,7 +33,7 @@ pub enum Trigger {
         #[serde(default)]
         ja4: Vec<String>,
     },
-    /// Server name in the `ClientHello` of a decrypted QUIC v1 Initial
+    /// Server name in the `ClientHello` of a decrypted QUIC v1 or draft-29 Initial
     /// (Heitmann et al., FOCI 2026).
     QuicSni {
         /// Domains that trigger.

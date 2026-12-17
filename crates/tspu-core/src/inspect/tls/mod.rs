@@ -1,14 +1,18 @@
 //! A deliberately strict ClientHello reader.
 //!
-//! It models the DPI parser, not a TLS stack: the ClientHello must be the
-//! first record of the segment and fit in it whole, and every length field
-//! must be consistent. Xue et al. (IMC 2021, §6.2) found that breaking any of
-//! these stops the throttler from seeing the SNI.
+//! It models the DPI parser, not a TLS stack: the ClientHello must start the
+//! first record, and every length field must be consistent. Xue et al. (IMC
+//! 2021, §6.2) found that breaking any of these stops the throttler from
+//! seeing the SNI. The one exception was measured in December 2026
+//! (docs/field-study/parsing.md): a hello continues in the next record only
+//! when the record before it ended exactly where a segment did.
 
 mod hello;
 
 pub use hello::ClientHello;
 use hello::HANDSHAKE_CLIENT_HELLO;
+
+use std::borrow::Cow;
 
 use super::fingerprint::Fingerprint;
 use super::{Finding, Protocol};
@@ -16,7 +20,7 @@ use super::{Finding, Protocol};
 const RECORD_HANDSHAKE: u8 = 0x16;
 
 /// Returns `None` if the payload does not start like a TLS record.
-pub(super) fn classify(payload: &[u8]) -> Option<Finding> {
+pub(super) fn classify(payload: &[u8], ends: &[usize]) -> Option<Finding> {
     // A segment shorter than the record header can still open a handshake
     // record; a reassembling DPI must wait for the rest.
     if payload.len() < 5
@@ -42,10 +46,35 @@ pub(super) fn classify(payload: &[u8]) -> Option<Finding> {
     if record.first().is_some_and(|&t| t != HANDSHAKE_CLIENT_HELLO) {
         return Some(Finding::Protocol { protocol: Protocol::BadHandshake, len: payload.len() });
     }
-    Some(match ClientHello::parse(record) {
+    let mut body = Cow::Borrowed(record);
+    let mut at = 5 + record_len;
+    while let Some(short) = missing(&body) {
+        if !ends.contains(&at) {
+            break;
+        }
+        if r.is_empty() {
+            return Some(Finding::TlsPartial { have: payload.len(), need: at + 5 + short });
+        }
+        let (Some(RECORD_HANDSHAKE), Some(3), Some(_), Some(len)) = (r.u8(), r.u8(), r.u8(), r.u16()) else {
+            break;
+        };
+        let Some(next) = r.take(usize::from(len)) else {
+            return Some(Finding::TlsPartial { have: payload.len(), need: at + 5 + usize::from(len) });
+        };
+        body.to_mut().extend_from_slice(next);
+        at += 5 + next.len();
+    }
+    Some(match ClientHello::parse(&body) {
         Ok(hello) => Finding::TlsClientHello { fingerprint: Fingerprint::of(&hello, false), sni: hello.sni },
         Err(reason) => Finding::TlsOther { reason },
     })
+}
+
+/// Bytes a handshake message still lacks, if its header is there to say.
+fn missing(body: &[u8]) -> Option<usize> {
+    let declared =
+        body.get(1..4).map(|l| usize::from(l[0]) << 16 | usize::from(l[1]) << 8 | usize::from(l[2]))?;
+    (declared + 4).checked_sub(body.len()).filter(|&n| n > 0)
 }
 
 pub(super) struct Reader<'a> {

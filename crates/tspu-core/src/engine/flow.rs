@@ -52,8 +52,8 @@ pub(super) struct Flow {
     pub stats: FlowStats,
     pub observed: Option<String>,
     pub fired: Option<String>,
-    /// Local payload kept to complete a TLS record across segments.
-    pub reassembly: Vec<u8>,
+    /// Local payload kept to complete a ClientHello across segments.
+    pub reassembly: Reassembly,
     /// CRYPTO data of QUIC Initials waiting for the rest of a ClientHello.
     pub crypto: CryptoStream,
     /// Outcome of each share-limited rule's draw for this flow.
@@ -102,4 +102,25 @@ pub struct FlowSummary {
     pub inspection: Option<StopReason>,
     /// Counters.
     pub stats: FlowStats,
+}
+
+/// Payload joined across segments, with the offset where each segment ended.
+#[derive(Debug, Default)]
+pub struct Reassembly {
+    pub bytes: Vec<u8>,
+    pub ends: Vec<usize>,
+}
+
+impl Reassembly {
+    /// Appends one segment's payload.
+    pub fn push(&mut self, payload: &[u8]) {
+        self.bytes.extend_from_slice(payload);
+        self.ends.push(self.bytes.len());
+    }
+
+    /// Forgets everything kept.
+    pub fn clear(&mut self) {
+        self.bytes.clear();
+        self.ends.clear();
+    }
 }

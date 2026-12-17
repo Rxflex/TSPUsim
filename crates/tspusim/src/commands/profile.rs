@@ -156,7 +156,7 @@ fn trigger(t: &Trigger, when: Condition) -> String {
         Trigger::TlsFingerprint { ja3, ja4 } => {
             format!("a ClientHello has one of {} JA3 / {} JA4 fingerprint(s)", ja3.len(), ja4.len())
         }
-        Trigger::QuicSni { .. } => "a decrypted QUIC v1 Initial carries a listed SNI".to_owned(),
+        Trigger::QuicSni { .. } => "a decrypted QUIC v1 or draft-29 Initial carries a listed SNI".to_owned(),
         Trigger::SniOutside { .. } => "a ClientHello's SNI is missing or not on the allow list".to_owned(),
         Trigger::HelloBurst { count, window_secs } => {
             format!("{count} ClientHellos with one SNI and JA4 reach one server within {window_secs} s")

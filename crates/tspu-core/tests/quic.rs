@@ -29,6 +29,22 @@ fn reads_the_sni_of_the_rfc_9001_initial() {
     assert!(d.events.iter().any(|ev| ev.kind == EventKind::Observed && ev.message.contains("`example.com`")));
 }
 
+/// A draft-29 client Initial (SNI example.com) built by tools/field/quic.py.
+fn draft29_initial() -> Vec<u8> {
+    let hex = include_str!("data/draft29-client-initial.hex").trim();
+    (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect()
+}
+
+#[test]
+fn draft_29_initials_are_read_as_in_the_field() {
+    let d = engine(&profile(SNI, 0)).process(&udp(&draft29_initial(), 443), at(0));
+    assert_eq!(d.verdict, Verdict::Drop);
+    let mut relabelled = rfc_initial();
+    relabelled[1..5].copy_from_slice(&[0xff, 0x00, 0x00, 0x1d]);
+    let blanket = profile("kind = \"quic-v1\"", 0);
+    assert_eq!(engine(&blanket).process(&udp(&relabelled, 443), at(0)).verdict, Verdict::Accept);
+}
+
 #[test]
 fn other_versions_and_names_pass() {
     let mut v2 = rfc_initial();

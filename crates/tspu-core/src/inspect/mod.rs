@@ -51,7 +51,7 @@ pub enum Finding {
         /// UDP payload size.
         len: usize,
     },
-    /// A decrypted QUIC v1 client Initial with a complete ClientHello.
+    /// A decrypted QUIC v1 or draft-29 client Initial with a complete ClientHello.
     QuicInitial {
         /// UDP payload size.
         len: usize,
@@ -60,7 +60,7 @@ pub enum Finding {
         /// JA3 and JA4 of the hello.
         fingerprint: Fingerprint,
     },
-    /// A decrypted QUIC v1 client Initial whose ClientHello continues in
+    /// A decrypted QUIC v1 or draft-29 client Initial whose ClientHello continues in
     /// later Initial packets.
     QuicPartial {
         /// UDP payload size.
@@ -144,7 +144,14 @@ pub fn classify_datagram(payload: &[u8], stream: &mut CryptoStream) -> Finding {
 
 /// Classifies a TCP payload.
 pub fn classify_stream(payload: &[u8]) -> Finding {
-    tls::classify(payload)
+    classify_segments(payload, &[payload.len()])
+}
+
+/// Like [`classify_stream`], for payload joined from segments that ended at
+/// the offsets in `ends`: a ClientHello may then continue in the next TLS
+/// record when a record ended exactly where a segment did.
+pub fn classify_segments(payload: &[u8], ends: &[usize]) -> Finding {
+    tls::classify(payload, ends)
         .or_else(|| http::classify(payload))
         .or_else(|| {
             signature::stream(payload).map(|protocol| Finding::Protocol { protocol, len: payload.len() })

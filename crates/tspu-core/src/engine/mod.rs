@@ -266,7 +266,7 @@ impl Engine {
             stats: FlowStats::default(),
             observed: None,
             fired: None,
-            reassembly: Vec::new(),
+            reassembly: flow::Reassembly::default(),
             draws: Vec::new(),
             crypto: CryptoStream::default(),
             meter: shaping::Meter::default(),

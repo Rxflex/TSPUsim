@@ -7,9 +7,15 @@ use ring::hkdf::{HKDF_SHA256, KeyType, Prk, Salt};
 use super::frames::varint;
 
 /// Initial salt of QUIC version 1 (RFC 9001 §5.2).
-const SALT_V1: [u8; 20] = [
+pub(super) const SALT_V1: [u8; 20] = [
     0x38, 0x76, 0x2c, 0xf7, 0xf5, 0x59, 0x34, 0xb3, 0x4d, 0x17, 0x9a, 0xe6, 0xa4, 0xc8, 0x0c, 0xad, 0xcc,
     0xbb, 0x7f, 0x0a,
+];
+/// Initial salt of draft-29 (draft-ietf-quic-tls-29 §5.2); the labels are
+/// those of version 1.
+pub(super) const SALT_DRAFT_29: [u8; 20] = [
+    0xaf, 0xbf, 0xec, 0x28, 0x99, 0x93, 0xd2, 0x4c, 0x9e, 0x97, 0x86, 0xf1, 0x9c, 0x61, 0x11, 0xe0, 0x43,
+    0x90, 0xa8, 0x99,
 ];
 
 struct Len(usize);
@@ -40,8 +46,8 @@ struct ClientKeys {
 }
 
 impl ClientKeys {
-    fn derive(dcid: &[u8]) -> Option<Self> {
-        let initial = Salt::new(HKDF_SHA256, &SALT_V1).extract(dcid);
+    fn derive(salt: &[u8], dcid: &[u8]) -> Option<Self> {
+        let initial = Salt::new(HKDF_SHA256, salt).extract(dcid);
         let client = Prk::new_less_safe(HKDF_SHA256, &expand_label(&initial, "client in", 32)?);
         let key = UnboundKey::new(&AES_128_GCM, &expand_label(&client, "quic key", 16)?).ok()?;
         let iv = expand_label(&client, "quic iv", 12)?.try_into().ok()?;
@@ -50,9 +56,10 @@ impl ClientKeys {
     }
 }
 
-/// Decrypts a client Initial packet of QUIC v1 and returns its frames.
-/// Returns `None` for any other packet or when authentication fails.
-pub(super) fn decrypt(packet: &[u8]) -> Option<Vec<u8>> {
+/// Decrypts a client Initial packet with the Initial `salt` of its version
+/// and returns its frames. Returns `None` for any other packet or when
+/// authentication fails.
+pub(super) fn decrypt(packet: &[u8], salt: &[u8]) -> Option<Vec<u8>> {
     const INITIAL: u8 = 0;
     let first = *packet.first()?;
     if first & 0xc0 != 0xc0 || (first >> 4) & 0x03 != INITIAL {
@@ -67,7 +74,7 @@ pub(super) fn decrypt(packet: &[u8]) -> Option<Vec<u8>> {
     let length = usize::try_from(varint(packet, &mut pos)?).ok()?;
     let pn_offset = pos;
     let end = pn_offset.checked_add(length)?;
-    let keys = ClientKeys::derive(dcid)?;
+    let keys = ClientKeys::derive(salt, dcid)?;
     let sample = packet.get(pn_offset + 4..pn_offset + 20)?;
     let mask = keys.hp.new_mask(sample).ok()?;
     let mut header = packet.get(..pn_offset + 4)?.to_vec();
