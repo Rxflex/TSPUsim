@@ -1,5 +1,7 @@
 # Address blocks and DNS
 
+*[Русская версия](addresses.ru.md)*
+
 ## Telegram
 
 | Address | TCP 80, 443, 5222 from Russia | ping | from France |

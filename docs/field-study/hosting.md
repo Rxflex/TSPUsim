@@ -1,5 +1,7 @@
 # Rules that depend on the server's network
 
+*[Русская версия](hosting.ru.md)*
+
 Some of the box's rules look at where the server is. Foreign hosting
 providers, the networks people rent VPN servers from, get treatment that
 Cloudflare or Google do not.

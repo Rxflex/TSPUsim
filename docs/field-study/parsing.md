@@ -1,5 +1,7 @@
 # How the box reads a flow
 
+*[Русская версия](parsing.ru.md)*
+
 The lists in [blocking.md](blocking.md) only matter if the box finds the
 name. This page is about how it finds it: which bytes it joins, which
 packet it drops, how long it keeps a decision and how far into a flow it

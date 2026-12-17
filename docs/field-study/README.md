@@ -1,5 +1,7 @@
 # Field study: the ТСПУ from a Russian datacenter, December 2026
 
+*[Русская версия](README.ru.md)*
+
 This folder is a complete write-up of what one ТСПУ box did to our traffic
 on 16 December 2026. We probed it from a VPS in a Russian datacenter,
 towards public services and towards a server of ours at OVH in France that

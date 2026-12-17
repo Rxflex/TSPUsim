@@ -1,5 +1,7 @@
 # Name blocking: SNI, Host, QUIC, YouTube and ECH
 
+*[Русская версия](blocking.ru.md)*
+
 The box reads the server name a client asks for and drops the flow when
 the name is on a list. There are several lists and each applies in a
 different place. All of them drop silently: the packet that carries the

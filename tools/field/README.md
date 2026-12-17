@@ -1,5 +1,7 @@
 # Field probes
 
+*[Русская версия](README.ru.md)*
+
 Small Python scripts (standard library only, Python 3.10+; the QUIC
 test also needs the `cryptography` package, the raw test root and
 `scapy`) that repeat
