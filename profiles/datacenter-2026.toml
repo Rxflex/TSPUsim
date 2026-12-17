@@ -163,8 +163,24 @@ domains = [
   "google.com", "vk.com", "ya.ru", "yandex.ru", "mail.ru", "ok.ru", "ozon.ru",
   "dzen.ru", "gosuslugi.ru", "wildberries.ru", "apple.com", "icloud.com",
   "microsoft.com", "github.com", "amazon.com", "yahoo.com", "amd.com",
-  "addons.mozilla.org", "cdn.jsdelivr.net",
+  "addons.mozilla.org", "cdn.jsdelivr.net", "googlevideo.com", "whatsapp.com",
+  "telegram.org",
 ]
+[rule.action]
+kind = "drop"
+hold_secs = 900
+
+[[rule]]
+id = "sni-address-apex"
+title = "Borrowed bare names on foreign hosting"
+reference = "field"
+remote = ["198.51.100.0/25"]
+opened_by = "local"
+[rule.trigger]
+kind = "sni"
+# Only the bare names: www.samsung.com and www.nvidia.com passed.
+match = "exact"
+domains = ["samsung.com", "nvidia.com"]
 [rule.action]
 kind = "drop"
 hold_secs = 900
@@ -205,6 +221,14 @@ id = "freeze-25"
 title = "Freeze after 25 data packets to foreign hosting"
 reference = "field"
 opened_by = "local"
+# Names that lift the freeze, over TLS, QUIC and HTTP alike. Matched as
+# sent: WWW.SAMSUNG.COM stayed frozen.
+spare = { match = "suffix", case_sensitive = true, domains = [
+  "samsung.com", "www.nvidia.com", "intel.com", "www.dell.com", "www.sony.com",
+  "www.asus.com", "www.lenovo.com", "www.oracle.com", "www.cisco.com",
+  "www.tesla.com", "www.twitch.tv", "wikipedia.org", "bing.com", "youtube.com",
+  "avito.ru", "tinkoff.ru",
+] }
 [rule.trigger]
 kind = "destination"
 subnets = ["198.51.100.0/25"]

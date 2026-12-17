@@ -1,4 +1,5 @@
 use super::ban::BanSpec;
+use super::domain::DomainSet;
 use super::trigger::Trigger;
 use crate::clock::{LocalTime, Weekday, Window};
 use crate::network::Side;
@@ -56,6 +57,11 @@ pub struct Rule {
     /// Which side must have opened the flow for the rule to apply.
     #[serde(default)]
     pub opened_by: Opener,
+    /// Names that release a flow from the rule once its ClientHello (TLS or
+    /// QUIC) or HTTP request shows one of them. In December 2026 the hosting
+    /// freeze spared flows to names such as `*.samsung.com`.
+    #[serde(default)]
+    pub spare: Option<DomainSet>,
 }
 
 impl Rule {

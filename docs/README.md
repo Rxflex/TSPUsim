@@ -8,7 +8,8 @@
 | [lab.md](lab.md) | the namespace lab and bypass probes |
 | [playground.md](playground.md) | the browser playground: craft a hello or replay a capture |
 | [stand.md](stand.md) | the public stand: WireGuard peers and the web view |
-| [configuration.md](configuration.md) | profile format, triggers, actions |
+| [configuration.md](configuration.md) | profile format, rules, actions |
+| [triggers.md](triggers.md) | what starts a rule: names, addresses, protocols, rates |
 | [architecture.md](architecture.md) | crates, modules, packet path |
 | [../tools/field/](../tools/field/README.md) | probes that repeat the field study from your own line |
 | [field-study/](field-study/README.md) | the full field study from a Russian datacenter, December 2026: name lists, parsing, the payload classifier, foreign hosting, addresses |

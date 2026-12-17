@@ -20,26 +20,38 @@ pub struct DomainSet {
     domains: Vec<String>,
     #[serde(default, rename = "match")]
     mode: MatchMode,
+    /// Compare names as sent. The hosting freeze's spare list did this in
+    /// December 2026 (`WWW.SAMSUNG.COM` was frozen), the SNI list did not.
+    #[serde(default)]
+    case_sensitive: bool,
 }
 
 impl DomainSet {
     /// Builds a set; patterns are lowercased and trailing dots dropped.
     pub fn new(domains: Vec<String>, mode: MatchMode) -> Self {
-        Self { domains, mode }.normalized()
+        Self { domains, mode, case_sensitive: false }.normalized()
     }
 
-    /// Lowercases patterns so matching is case-insensitive, as DNS is.
+    /// Drops trailing dots and, unless the set is case-sensitive,
+    /// lowercases patterns so matching ignores case, as DNS does.
     pub(crate) fn normalized(mut self) -> Self {
         for d in &mut self.domains {
-            *d = d.trim_end_matches('.').to_ascii_lowercase();
+            let trimmed = d.trim_end_matches('.');
+            *d = if self.case_sensitive { trimmed.to_owned() } else { trimmed.to_ascii_lowercase() };
         }
         self
     }
 
     /// Returns the pattern that matches `host`, if any.
     pub fn find(&self, host: &str) -> Option<&str> {
-        let host = host.trim_end_matches('.').to_ascii_lowercase();
+        let host = host.trim_end_matches('.');
+        let host = if self.case_sensitive { host.to_owned() } else { host.to_ascii_lowercase() };
         self.domains.iter().map(String::as_str).find(|p| self.matches(&host, p))
+    }
+
+    /// Number of patterns.
+    pub fn len(&self) -> usize {
+        self.domains.len()
     }
 
     /// True when there are no patterns.

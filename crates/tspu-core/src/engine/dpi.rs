@@ -43,6 +43,7 @@ pub(super) fn inspect(
     if let Some(label) = narrate::observed_label(&finding) {
         flow.observed.get_or_insert(label);
     }
+    release(policy, flow, &finding, now, events);
     let remote = matcher::far_end(p, sender, opener);
     let pair = (p.src.min(p.dst), p.src.max(p.dst));
     let confused = flow.conn.role_confused();
@@ -69,6 +70,22 @@ pub(super) fn inspect(
         events.push(Event::new(now, &flow.label, EventKind::InspectionStopped, narrate::stop(reason, s)));
     }
     Some(finding)
+}
+
+/// Drops the enforcers of rules whose `spare` list holds the name the flow
+/// asked for.
+fn release(policy: &Policy, flow: &mut Flow, finding: &Finding, now: Duration, events: &mut Vec<Event>) {
+    let Some(name) = finding.name() else { return };
+    let label = &flow.label;
+    flow.enforcements.retain(|e| {
+        let rule = policy.rules.iter().find(|r| r.id == e.rule);
+        let Some(pattern) = rule.and_then(|r| r.spare.as_ref()).and_then(|s| s.find(name)) else {
+            return true;
+        };
+        let text = format!("`{name}` matches `{pattern}` on the rule's spare list: the flow is released");
+        events.push(Event::new(now, label, EventKind::Spared, text).with_rule(&e.rule, None));
+        false
+    });
 }
 
 /// Classifies the payload, joined with earlier segments (or earlier QUIC

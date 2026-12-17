@@ -105,3 +105,21 @@ fn the_freeze_counts_data_packets_both_ways_and_then_silences_the_flow() {
         "uploads freeze too"
     );
 }
+
+fn pong_after_hello(name: &str) -> Verdict {
+    let mut e = engine(MEASURED);
+    handshake(&mut e, 8443);
+    assert_eq!(e.process(&tcp(true, "A", &client_hello(name), 8443), at(1)).verdict, Verdict::Accept);
+    for i in 0..30 {
+        e.process(&tcp(false, "A", b"pong", 8443), at(2 + i));
+    }
+    e.process(&tcp(false, "A", b"pong", 8443), at(40)).verdict
+}
+
+#[test]
+fn names_on_the_spare_list_lift_the_freeze_but_only_as_sent() {
+    assert_eq!(pong_after_hello("www.samsung.com"), Verdict::Accept);
+    assert_eq!(pong_after_hello("img.samsung.com"), Verdict::Accept);
+    assert_eq!(pong_after_hello("WWW.SAMSUNG.COM"), Verdict::Drop, "the spare list is case-sensitive");
+    assert_eq!(pong_after_hello("vpn.example.net"), Verdict::Drop, "a server's own name stays frozen");
+}

@@ -124,6 +124,9 @@ fn scope(rule: &Rule) -> Option<String> {
         let list: Vec<String> = rule.ports.iter().map(u16::to_string).collect();
         parts.push(format!("service port {}", list.join(", ")));
     }
+    if let Some(spare) = &rule.spare {
+        parts.push(format!("not for flows to {} spared name(s)", spare.len()));
+    }
     match rule.opened_by {
         Opener::Any => {}
         Opener::Local => parts.push("flows opened from inside".to_owned()),

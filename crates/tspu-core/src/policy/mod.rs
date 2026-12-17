@@ -219,6 +219,9 @@ impl Policy {
                     rule.id
                 )));
             }
+            if let Some(spare) = &mut rule.spare {
+                *spare = spare.clone().normalized();
+            }
             match &mut rule.trigger {
                 Trigger::Sni { domains }
                 | Trigger::HttpHost { domains }

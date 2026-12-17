@@ -120,6 +120,15 @@ impl Finding {
         }
     }
 
+    /// The name the client asked for: SNI of a ClientHello or HTTP Host.
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::TlsClientHello { sni, .. } | Self::QuicInitial { sni, .. } => sni.as_deref(),
+            Self::HttpRequest { host } => host.as_deref(),
+            _ => None,
+        }
+    }
+
     /// True for a complete ClientHello, over TCP or QUIC.
     pub fn is_client_hello(&self) -> bool {
         matches!(self, Self::TlsClientHello { .. } | Self::QuicInitial { .. })
