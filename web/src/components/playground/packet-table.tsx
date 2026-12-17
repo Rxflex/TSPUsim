@@ -1,48 +1,46 @@
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Packet, Verdict } from "@/lib/model";
+import { useI18n } from "@/i18n";
 
 const MAX_ROWS = 2000;
 
-const VERDICT: Record<Verdict, { label: string; variant: "outline" | "destructive" | "secondary" }> = {
-  pass: { label: "passed", variant: "outline" },
-  drop: { label: "dropped", variant: "destructive" },
-  rewrite: { label: "RST/ACK", variant: "secondary" },
-  held: { label: "held", variant: "secondary" },
+const VARIANT: Record<Verdict, "outline" | "destructive" | "secondary"> = {
+  pass: "outline",
+  drop: "destructive",
+  rewrite: "secondary",
+  held: "secondary",
 };
 
 export function PacketTable({ packets }: { packets: Packet[] }) {
   const shown = packets.slice(0, MAX_ROWS);
+  const { t } = useI18n();
   return (
     <div className="max-h-[28rem] overflow-auto rounded-md border border-border">
       <Table>
         <TableHeader className="sticky top-0 bg-card">
           <TableRow>
-            <TableHead>Time</TableHead>
+            <TableHead>{t.pg.table.time}</TableHead>
             <TableHead className="w-6">
-              <span className="sr-only">Direction</span>
+              <span className="sr-only">{t.pg.table.direction}</span>
             </TableHead>
-            <TableHead>Packet</TableHead>
-            <TableHead className="text-right">Bytes</TableHead>
-            <TableHead>Box</TableHead>
+            <TableHead>{t.pg.table.packet}</TableHead>
+            <TableHead className="text-right">{t.pg.table.bytes}</TableHead>
+            <TableHead>{t.pg.table.box}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {shown.map((p, i) => {
-            const v = VERDICT[p.verdict] ?? VERDICT.held;
             return (
               <TableRow key={i}>
                 <TableCell className="font-mono text-muted-foreground">{p.at.toFixed(3)}</TableCell>
-                <TableCell
-                  className="text-muted-foreground"
-                  title={p.upstream ? "from the subscriber" : "to the subscriber"}
-                >
+                <TableCell className="text-muted-foreground" title={p.upstream ? t.pg.table.up : t.pg.table.down}>
                   {p.upstream ? "→" : "←"}
                 </TableCell>
                 <TableCell className="min-w-64 whitespace-normal">{p.note}</TableCell>
                 <TableCell className="text-right font-mono tabular-nums">{p.size}</TableCell>
                 <TableCell>
-                  <Badge variant={v.variant}>{v.label}</Badge>
+                  <Badge variant={VARIANT[p.verdict]}>{t.pg.table[p.verdict]}</Badge>
                 </TableCell>
               </TableRow>
             );

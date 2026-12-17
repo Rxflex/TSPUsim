@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import type { ModelEvent } from "@/lib/model";
+import { useI18n } from "@/i18n";
 
 const BAD = new Set(["triggered", "enforced", "banned", "fragment-dropped", "overload"]);
 const QUIET = new Set(["observed", "inspection-stopped", "spared", "role-confused"]);
@@ -11,6 +12,7 @@ function variant(kind: string) {
 }
 
 export function Timeline({ events }: { events: ModelEvent[] }) {
+  const { t } = useI18n();
   return (
     <ol className="relative grid border-l border-border">
       {events.map((e, i) => (
@@ -31,7 +33,7 @@ export function Timeline({ events }: { events: ModelEvent[] }) {
             <span>{e.message}</span>
             {e.rule && (
               <span className="text-xs text-muted-foreground">
-                rule {e.rule}
+                {t.pg.verdict.rule} {e.rule}
                 {e.reference ? ` · ${e.reference}` : ""}
               </span>
             )}

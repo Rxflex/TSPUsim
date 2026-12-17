@@ -9,15 +9,17 @@ import type { Mode, Playground } from "@/hooks/use-playground";
 import type { Exchange } from "@/lib/model";
 import { Advanced } from "./advanced";
 import { CaptureDrop } from "./capture-drop";
+import { useI18n } from "@/i18n";
 
 const ON = "data-[state=on]:bg-primary/15 data-[state=on]:text-primary";
 
 /** Profile, transport, name and port on one line, like a request bar. */
 export function CommandBar({ pg }: { pg: Playground }) {
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
   const ex = pg.exchange;
   const choose = (path: string) => {
-    if (pg.edited && !confirm("Drop your edits to this profile?")) return;
+    if (pg.edited && !confirm(t.pg.bar.dropEdits)) return;
     pg.chooseProfile(path);
   };
 
@@ -33,18 +35,18 @@ export function CommandBar({ pg }: { pg: Playground }) {
           variant="outline"
           value={pg.mode}
           onValueChange={(v) => v && pg.setMode(v as Mode)}
-          aria-label="Traffic source"
+          aria-label={t.pg.bar.source}
         >
           <ToggleGroupItem value="craft" className={ON}>
-            Craft
+            {t.pg.bar.craft}
           </ToggleGroupItem>
           <ToggleGroupItem value="capture" className={ON}>
-            Capture
+            {t.pg.bar.capture}
           </ToggleGroupItem>
         </ToggleGroup>
         <Select value={pg.profile?.path ?? ""} onValueChange={choose} disabled={!pg.ready}>
-          <SelectTrigger aria-label="Profile" className="w-full font-mono lg:w-56">
-            <SelectValue placeholder="Loading the model…" />
+          <SelectTrigger aria-label={t.pg.bar.profile} className="w-full font-mono lg:w-56">
+            <SelectValue placeholder={t.pg.bar.loadingModel} />
           </SelectTrigger>
           <SelectContent>
             {pg.profiles.map((p) => (
@@ -61,7 +63,7 @@ export function CommandBar({ pg }: { pg: Playground }) {
               variant="outline"
               value={ex.carrier}
               onValueChange={(v) => v && pg.setExchange({ ...ex, carrier: v as Exchange["carrier"] })}
-              aria-label="Transport"
+              aria-label={t.pg.bar.transport}
             >
               <ToggleGroupItem value="tcp" className={ON}>
                 TLS
@@ -75,7 +77,7 @@ export function CommandBar({ pg }: { pg: Playground }) {
                 sni://
               </span>
               <Input
-                aria-label="Server name (SNI)"
+                aria-label={t.pg.bar.sni}
                 value={ex.sni}
                 onChange={(e) => pg.setExchange({ ...ex, sni: e.target.value.trim() })}
                 onKeyDown={(e) => e.key === "Enter" && pg.run()}
@@ -87,7 +89,7 @@ export function CommandBar({ pg }: { pg: Playground }) {
                 :
               </span>
               <Input
-                aria-label="Port"
+                aria-label={t.pg.bar.port}
                 type="number"
                 min={1}
                 max={65535}
@@ -99,19 +101,19 @@ export function CommandBar({ pg }: { pg: Playground }) {
           </>
         ) : (
           <p className="flex-1 truncate px-1 text-sm text-muted-foreground">
-            {pg.capture ? pg.capture.name : "Choose a capture below, or use the lab sample."}
+            {pg.capture ? pg.capture.name : t.pg.bar.noCapture}
           </p>
         )}
         <div className="flex gap-2">
           <CollapsibleTrigger asChild>
-            <Button variant="ghost" className="group" aria-label="Advanced options">
+            <Button variant="ghost" className="group" aria-label={t.pg.bar.advancedLabel}>
               <SlidersHorizontal />
-              <span className="lg:sr-only xl:not-sr-only">Advanced</span>
+              <span className="lg:sr-only xl:not-sr-only">{t.pg.bar.advanced}</span>
               <ChevronDown className="transition-transform group-data-[state=open]:rotate-180" />
             </Button>
           </CollapsibleTrigger>
           <Button className="flex-1 lg:flex-none" disabled={!pg.ready} onClick={pg.run}>
-            <Play /> Run
+            <Play /> {t.pg.bar.run}
           </Button>
         </div>
       </div>

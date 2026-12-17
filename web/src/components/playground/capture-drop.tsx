@@ -3,9 +3,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Playground } from "@/hooks/use-playground";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n";
 
 export function CaptureDrop({ pg }: { pg: Playground }) {
   const [over, setOver] = useState(false);
+  const { t } = useI18n();
   const take = async (file?: File) => {
     if (file) pg.loadCapture(file.name, new Uint8Array(await file.arrayBuffer()));
   };
@@ -30,13 +32,10 @@ export function CaptureDrop({ pg }: { pg: Playground }) {
       >
         <FileUp className="size-6 text-primary" aria-hidden />
         <strong className="font-medium text-foreground">
-          {pg.capture
-            ? `${pg.capture.name} (${(pg.capture.bytes.length / 1024).toFixed(1)} KB)`
-            : "Drop a pcap or pcapng here, or choose a file"}
+          {pg.capture ? `${pg.capture.name} (${(pg.capture.bytes.length / 1024).toFixed(1)} KB)` : t.pg.capture.drop}
         </strong>
         <span>
-          Ethernet, Linux cooked or raw IP. Subscriber addresses must fall in the profile's <code>[network] local</code>
-          .
+          {t.pg.capture.hint} <code>[network] local</code>.
         </span>
         <input
           type="file"
@@ -46,7 +45,7 @@ export function CaptureDrop({ pg }: { pg: Playground }) {
         />
       </label>
       <Button variant="link" className="w-fit px-0" onClick={() => void pg.loadSample()}>
-        Use the lab sample capture
+        {t.pg.capture.sample}
       </Button>
     </div>
   );

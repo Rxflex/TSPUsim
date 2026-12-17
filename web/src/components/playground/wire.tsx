@@ -5,6 +5,7 @@ import type { Playground } from "@/hooks/use-playground";
 import { cn } from "@/lib/utils";
 import { OUTCOME_STYLE, readVerdict, type Outcome } from "@/lib/verdict";
 import { PacketStrip } from "./packet-strip";
+import { useI18n } from "@/i18n";
 
 // SVG stop colours take no CSS variables: the theme primary, spelled out.
 const AMBER = "#e0915a";
@@ -50,32 +51,35 @@ function Node({
 }
 
 export function Wire({ pg }: { pg: Playground }) {
+  const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const left = useRef<HTMLDivElement>(null);
   const middle = useRef<HTMLDivElement>(null);
   const right = useRef<HTMLDivElement>(null);
-  const verdict = pg.report ? readVerdict(pg.report) : null;
+  const verdict = pg.report ? readVerdict(pg.report, t.pg.verdict) : null;
   const state = verdict?.outcome ?? "idle";
   const style = verdict ? OUTCOME_STYLE[verdict.outcome] : null;
   const target =
-    pg.mode === "capture" ? (pg.capture?.name ?? "capture") : `${pg.exchange.sni || "no SNI"}:${pg.exchange.port}`;
+    pg.mode === "capture"
+      ? (pg.capture?.name ?? t.pg.wire.capture)
+      : `${pg.exchange.sni || t.pg.wire.noSni}:${pg.exchange.port}`;
 
   return (
     <div className="grid gap-6 rounded-xl border border-border bg-card/40 p-4 sm:p-6">
       <div ref={box} className="relative flex items-start justify-between px-1 py-2 sm:px-8">
-        <Node nodeRef={left} icon={<Laptop className="size-6" />} title="Subscriber" sub="inside Russia" />
+        <Node nodeRef={left} icon={<Laptop className="size-6" />} title={t.pg.wire.subscriber} sub={t.pg.wire.inside} />
         <Node
           nodeRef={middle}
           icon={<ShieldHalf className={cn("size-7", style?.text ?? "text-primary")} />}
-          title="ТСПУ"
-          sub={pg.profile?.path.replace(/\.toml$/, "") ?? "loading"}
+          title={t.pg.wire.box}
+          sub={pg.profile?.path.replace(/\.toml$/, "") ?? t.pg.wire.loading}
           className={cn("ring-4", style?.ring ?? "ring-primary/20")}
         />
         <Node
           nodeRef={right}
           icon={<Server className={cn("size-6", state === "blocked" && "text-muted-foreground/40")} />}
-          title="Server"
-          sub={pg.mode === "capture" ? "from the capture" : pg.exchange.server}
+          title={t.pg.wire.server}
+          sub={pg.mode === "capture" ? t.pg.wire.fromCapture : pg.exchange.server}
         />
         <AnimatedBeam
           containerRef={box}
@@ -120,9 +124,7 @@ export function Wire({ pg }: { pg: Playground }) {
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {pg.loadError
-              ? `The model failed to load: ${pg.loadError}`
-              : "Pick a scenario, or type a name and press Run. Nothing leaves this page."}
+            {pg.loadError ? `${t.pg.wire.loadFailed} ${pg.loadError}` : t.pg.wire.idle}
           </p>
         )}
       </div>

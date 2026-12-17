@@ -1,4 +1,5 @@
 // Reads a report into one headline: what happened to the exchange.
+import type { Dict } from "@/i18n/en";
 import type { ModelEvent, Packet, Report } from "./model";
 
 export type Outcome = "passed" | "blocked" | "frozen" | "reset";
@@ -20,7 +21,7 @@ function carriesData(p: Packet): boolean {
   return !DATA_FREE.has(p.note.split(" ")[0].replace(/,$/, ""));
 }
 
-export function readVerdict(report: Report): Verdict {
+export function readVerdict(report: Report, t: Dict["pg"]["verdict"]): Verdict {
   const packets = report.packets;
   const firstHit = packets.findIndex((p) => p.verdict !== "pass");
   const passed = packets.filter((p) => p.verdict === "pass").length;
@@ -33,8 +34,8 @@ export function readVerdict(report: Report): Verdict {
     return {
       ...base,
       outcome: "passed",
-      title: "Passed",
-      detail: spared ? spared.message : `All ${packets.length} packets went through untouched.`,
+      title: t.passed,
+      detail: spared ? spared.message : t.allPassed(packets.length),
     };
   }
   const hit = packets[firstHit];
@@ -42,8 +43,8 @@ export function readVerdict(report: Report): Verdict {
     return {
       ...base,
       outcome: "reset",
-      title: "Reset",
-      detail: `Packet ${firstHit + 1} became an RST/ACK: ${hit.note}.`,
+      title: t.reset,
+      detail: t.resetAt(firstHit + 1, hit.note),
     };
   }
   const before = packets.slice(0, firstHit).filter(carriesData).length;
@@ -51,11 +52,11 @@ export function readVerdict(report: Report): Verdict {
     return {
       ...base,
       outcome: "frozen",
-      title: `Frozen after ${before} data packets`,
-      detail: `The flow went silent at packet ${firstHit + 1}; nothing more passed either way.`,
+      title: t.frozen(before),
+      detail: t.frozenAt(firstHit + 1),
     };
   }
-  return { ...base, outcome: "blocked", title: "Blocked", detail: `Dropped from packet ${firstHit + 1}: ${hit.note}.` };
+  return { ...base, outcome: "blocked", title: t.blocked, detail: t.droppedAt(firstHit + 1, hit.note) };
 }
 
 export const OUTCOME_STYLE: Record<Outcome, { text: string; bg: string; ring: string }> = {

@@ -1,6 +1,7 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Packet } from "@/lib/model";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n";
 
 const MAX = 240;
 const COLOR = {
@@ -13,13 +14,10 @@ const COLOR = {
 /** Every packet as a cell: upper row from the subscriber, lower row back. */
 export function PacketStrip({ packets }: { packets: Packet[] }) {
   const shown = packets.slice(0, MAX);
+  const { t } = useI18n();
   return (
     <div className="grid gap-1.5">
-      <div
-        className="flex flex-wrap gap-[3px]"
-        role="img"
-        aria-label={`${packets.length} packets, coloured by verdict`}
-      >
+      <div className="flex flex-wrap gap-[3px]" role="img" aria-label={t.pg.verdict.packets(packets.length)}>
         {shown.map((p, i) => (
           <Tooltip key={i}>
             <TooltipTrigger asChild>
@@ -37,10 +35,7 @@ export function PacketStrip({ packets }: { packets: Packet[] }) {
           </Tooltip>
         ))}
       </div>
-      <p className="pt-1.5 text-xs text-muted-foreground">
-        {packets.length} packets{packets.length > MAX ? `, first ${MAX} shown` : ""} · raised cells from the subscriber,
-        lowered back to it · green passed, red dropped, amber RST/ACK
-      </p>
+      <p className="pt-1.5 text-xs text-muted-foreground">{t.pg.verdict.legend(packets.length, MAX)}</p>
     </div>
   );
 }

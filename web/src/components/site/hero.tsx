@@ -4,21 +4,13 @@ import { Button } from "@/components/ui/button";
 import { FlickeringGrid } from "@/components/ui/flickering-grid";
 import { HyperText } from "@/components/ui/hyper-text";
 import { AnimatedSpan, Terminal, TypingAnimation } from "@/components/ui/terminal";
-import { STUDY } from "@/lib/links";
-
-// Lines of a real probe run (December 2026), server address left out.
-const RUN: [string, string, boolean][] = [
-  ["TLS  www.samsung.com", "300000 B, never frozen", true],
-  ["TLS  www.microsoft.com", "hello dropped", false],
-  ["TLS  own name (SelfSteal)", "frozen after 18 records", false],
-  ["TLS  no SNI", "frozen after 18 records", false],
-  ["QUIC dl.google.com", "Initial dropped", false],
-  ["UDP  40 datagrams", "12 echoed, then silence", false],
-];
+import { Link } from "react-router";
+import { useI18n } from "@/i18n";
 
 export function Hero() {
+  const { lang, t } = useI18n();
   return (
-    <section id="top" className="relative isolate overflow-hidden border-b border-border/60">
+    <section className="relative isolate overflow-hidden border-b border-border/60">
       <FlickeringGrid
         className="absolute inset-0 -z-10 motion-reduce:hidden [mask-image:radial-gradient(ellipse_at_top_left,black,transparent_70%)]"
         color="oklch(0.72 0.13 50)"
@@ -31,41 +23,39 @@ export function Hero() {
         <div className="flex flex-col items-start gap-6">
           <Badge variant="outline" className="gap-2 border-primary/40 text-primary">
             <span className="size-1.5 rounded-full bg-primary" aria-hidden />
-            Open research · GPL-3.0
+            {t.hero.badge}
           </Badge>
           <HyperText as="h1" className="py-0 text-5xl font-semibold tracking-tight sm:text-6xl" duration={900}>
             TSPUsim
           </HyperText>
-          <p className="max-w-xl text-balance text-xl text-foreground/90 sm:text-2xl">
-            What the Russian ТСПУ reads in your traffic, and what it does about it.
-          </p>
-          <p className="max-w-xl text-pretty text-muted-foreground">
-            A model of the box in Rust, calibrated on field measurements from a datacenter line in Russia. Send a
-            crafted handshake or a capture through it, right in this page, and see every decision with its source.
-          </p>
+          <p className="max-w-xl text-balance text-xl text-foreground/90 sm:text-2xl">{t.hero.tagline}</p>
+          <p className="max-w-xl text-pretty text-muted-foreground">{t.hero.lead}</p>
           <div className="flex flex-wrap gap-3">
             <Button size="lg" asChild>
-              <a href="#playground">
-                Open the playground <ArrowRight />
-              </a>
+              <Link to={`/${lang}/playground`}>
+                {t.hero.play} <ArrowRight />
+              </Link>
             </Button>
             <Button size="lg" variant="outline" asChild>
-              <a href={`${STUDY}/README.md`}>
-                <BookOpen /> Read the field study
-              </a>
+              <Link to={`/${lang}/research`}>
+                <BookOpen /> {t.hero.read}
+              </Link>
             </Button>
           </div>
         </div>
         <Terminal className="h-auto max-w-none self-center bg-card/80 text-xs shadow-2xl shadow-primary/5 backdrop-blur sm:text-sm">
           <TypingAnimation className="text-muted-foreground">$ python3 probe.py --only disguise</TypingAnimation>
-          {RUN.map(([probe, result, ok]) => (
-            <AnimatedSpan key={probe} className="grid grid-cols-[1.25rem_1fr] gap-x-1 sm:grid-cols-[1.25rem_15rem_1fr]">
-              <span className={ok ? "text-emerald-500" : "text-destructive"}>{ok ? "✔" : "✖"}</span>
+          {t.hero.run.map(([probe, result], i) => (
+            <AnimatedSpan
+              key={`${lang}-${i}`}
+              className="grid grid-cols-[1.25rem_1fr] gap-x-1 sm:grid-cols-[1.25rem_15rem_1fr]"
+            >
+              <span className={i === 0 ? "text-emerald-500" : "text-destructive"}>{i === 0 ? "✔" : "✖"}</span>
               <span>{probe}</span>
               <span className="col-start-2 text-muted-foreground sm:col-start-auto">{result}</span>
             </AnimatedSpan>
           ))}
-          <AnimatedSpan className="pt-2 text-primary">One name list decides who gets frozen.</AnimatedSpan>
+          <AnimatedSpan className="pt-2 text-primary">{t.hero.runEnd}</AnimatedSpan>
         </Terminal>
       </div>
     </section>

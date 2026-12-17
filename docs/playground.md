@@ -2,8 +2,22 @@
 
 **Open it:** <https://rxflex.github.io/TSPUsim/>
 
-The site is a short summary of the [field study](field-study/README.md)
-and the playground: the model compiled to WebAssembly, running in the page.
+The site has four parts, in English and Russian (the switch in the top bar
+keeps the page you are on):
+
+| Route | What it shows |
+|---|---|
+| `#/en`, `#/ru` | a summary of the findings, each linking to its section |
+| `#/en/playground` | the playground |
+| `#/en/research`, `#/en/research/<chapter>` | the [field study](field-study/README.md), rendered from `docs/field-study/*.md` |
+| `#/en/probes` | the [probe kit](../tools/field/README.md), from `tools/field/README.md` |
+
+The first visit picks the language from the browser and remembers the
+choice. Russian pages come from the `*.ru.md` files next to the English
+ones; an anchor written for the English page still finds the matching
+heading on the Russian one.
+
+The playground is the model compiled to WebAssembly, running in the page.
 Pick a scenario or type a name, and the page shows the path from the
 subscriber through the box to the server, the verdict in one line, every
 packet as a coloured cell and a timeline that explains each decision.
@@ -74,7 +88,12 @@ For work on the page, `npm --prefix web run dev` serves it with reload once
 - The capture reader, `Replay` and the traffic builder (`tspu_core::craft`)
   live in the core, so the CLI, the tests and the page share them.
 - The page (`web/`) is React and TypeScript, built with Vite and Tailwind
-  CSS: shadcn/ui primitives, Magic UI effects (terminal, hyper text,
+  CSS. React Router serves the pages from the URL hash, so GitHub Pages
+  needs no rewrites. The study is bundled from the repository's Markdown at
+  build time and rendered with `react-markdown` (GFM tables, GitHub heading
+  ids); links between study pages stay on the site, others go to GitHub.
+  Interface strings live in `web/src/i18n/en.ts` and `ru.ts`. Text is set
+  in Geist, code and data in JetBrains Mono. shadcn/ui primitives, Magic UI effects (terminal, hyper text,
   number ticker, flickering grid, magic card, animated beam)
   and the `darkmatter` tweakcn theme. Third-party code and its licences
   are listed in `web/THIRD_PARTY.md`.

@@ -1,14 +1,15 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist-mono";
+@plugin "@tailwindcss/typography";
+@import "@fontsource-variable/geist";
 @import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: "Geist Mono Variable", ui-monospace, monospace;
+    --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -109,7 +110,7 @@
     --sidebar-border: oklch(0.9276 0.0058 264.5313);
     --sidebar-ring: oklch(0.6716 0.1368 48.5130);
     --destructive-foreground: oklch(0.9851 0 0);
-    --font-sans: "Geist Mono Variable", ui-monospace, monospace;
+    --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
     --font-serif: serif;
     --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
     --shadow-color: #000000;
@@ -165,7 +166,7 @@
     --sidebar-ring: oklch(0.7214 0.1337 49.9802);
     --destructive-foreground: oklch(0.1797 0.0043 308.1928);
     --radius: 0.75rem;
-    --font-sans: "Geist Mono Variable", ui-monospace, monospace;
+    --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
     --font-serif: serif;
     --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
     --shadow-color: #000000;

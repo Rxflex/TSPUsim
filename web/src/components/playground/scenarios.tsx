@@ -1,6 +1,7 @@
 import type { Playground } from "@/hooks/use-playground";
 import { PRESET_GROUPS, type Expect } from "@/lib/presets";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n";
 
 const EXPECT: Record<Expect, string> = {
   passes: "text-emerald-600 dark:text-emerald-500 border-emerald-500/40",
@@ -10,11 +11,12 @@ const EXPECT: Record<Expect, string> = {
 };
 
 export function Scenarios({ pg }: { pg: Playground }) {
+  const { t } = useI18n();
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       {PRESET_GROUPS.map((group) => (
-        <div key={group.title} className="grid content-start gap-2" role="group" aria-label={group.title}>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">{group.title}</p>
+        <div key={group.id} className="grid content-start gap-2" role="group" aria-label={t.pg.groups[group.id]}>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">{t.pg.groups[group.id]}</p>
           {group.presets.map((p) => (
             <button
               key={p.id}
@@ -29,14 +31,14 @@ export function Scenarios({ pg }: { pg: Playground }) {
               )}
             >
               <span className="flex items-center justify-between gap-2 text-sm font-medium">
-                {p.label}
+                {t.pg.presets[p.id][0]}
                 <span
                   className={cn("rounded border px-1.5 py-px text-[10px] uppercase tracking-wider", EXPECT[p.expect])}
                 >
-                  {p.expect}
+                  {t.pg.expect[p.expect]}
                 </span>
               </span>
-              <span className="text-xs text-muted-foreground">{p.hint}</span>
+              <span className="text-xs text-muted-foreground">{t.pg.presets[p.id][1]}</span>
             </button>
           ))}
         </div>

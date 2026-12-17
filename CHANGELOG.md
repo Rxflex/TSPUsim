@@ -7,6 +7,11 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Site: separate pages for the summary, the playground, the field study and
+  the probe kit; the study and the probe guide are read on the site, in
+  English and Russian.
+- Russian translation of the field study (`docs/field-study/*.ru.md`) and
+  of the probe guide (`tools/field/README.ru.md`).
 - `spare` on a rule: names that release a flow from it once its
   ClientHello (TLS or QUIC) or HTTP request shows one. Domain lists take
   `case_sensitive`.
@@ -136,6 +141,8 @@ project uses [Semantic Versioning](https://semver.org/).
   theme): a summary of the field study and a playground with scenarios, a
   request bar, the path through the box, a one-line verdict and packet
   cells. `web/build.sh` builds it into `web/dist/`.
+- Site text is set in Geist instead of a monospace face; mono is kept for
+  code and data.
 - The trigger reference moved to `docs/triggers.md`.
 - With `reassembly_bytes` on, a ClientHello continues in the next TLS record
   when the record before ended exactly where a segment did, as measured;
