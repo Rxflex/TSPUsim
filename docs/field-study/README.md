@@ -31,7 +31,7 @@ not "this is what every box does".
 | Any TLS ClientHello | TCP, server port 80 | silent drop | `tls-on-80` |
 | A whole handshake record that is not a ClientHello | TCP, server port 80 | silent drop | `bad-handshake` |
 | Listed HTTP `Host` in the first request | TCP, server port 80 | silent drop | `host-block` |
-| Listed SNI in a QUIC v1 Initial | UDP, any port | silent drop | `quic-sni` |
+| Listed SNI in a QUIC v1 or draft-29 Initial | UDP, any port | silent drop | `quic-sni` |
 | YouTube names | towards Google addresses only | silent drop | `youtube-google` |
 | ECH offered with `cloudflare-ech.com` as outer name | towards Cloudflare | silent drop | `ech` |
 | Popular Russian and Western names | towards foreign hosting (Hetzner, Vultr, OVH), any port | silent drop | `sni-address` |
@@ -73,7 +73,7 @@ fails.
 | curl, OpenSSL | ordinary clients |
 | Python sockets | crafted first payloads, keep-alive, idle and timing tests |
 | scapy | hand-built segments: splits, out-of-order, TTL decoys, IP fragments; kernel RSTs for its source ports were filtered |
-| aioquic | QUIC v1 Initials; hand-built v2 and draft-29 packets |
+| aioquic, `tools/field/quic.py` | QUIC v1 Initials; hand-built v1, v2 and draft-29 packets |
 | tcpdump on both ends | what left, what arrived, what came back; GRO was off so captures showed packets as sent |
 | mtr, TTL-limited decoys | where the box sits |
 | tor | bootstrap through the box |
@@ -111,6 +111,8 @@ mobile lines are the most useful next step.
 | ECH with a listed outer name | the `ech` trigger |
 | Only the first HTTP request is checked | `decide_on = "first-hello"` covers HTTP requests too |
 | Out-of-order segments pass | reassembly joins segments in arrival order |
+| A hello continues in the next TLS record only at a segment boundary | records are joined where a segment ended with one |
+| Draft-29 Initials are read | draft-29 is decrypted with its own salt |
 | IP fragments pass | the box does not reassemble fragments for inspection |
 | Freeze counts packets with data both ways | `freeze-after` with `packets` and `direction = "both"` |
 | Handshake passes, data does not | the `drop-payload` action |

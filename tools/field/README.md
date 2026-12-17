@@ -1,6 +1,7 @@
 # Field probes
 
-Two small Python scripts (standard library only, Python 3.10+) that repeat
+Small Python scripts (standard library only, Python 3.10+; the QUIC
+test also needs the `cryptography` package) that repeat
 the core tests of the [field study](../../docs/field-study/README.md) from
 any line in Russia: home, mobile or a datacenter. Run them, and send the
 report with the *Behaviour report* issue template; reports from other
@@ -10,6 +11,7 @@ operators and access types are what the model needs most.
 |---|---|---|
 | `server.py` | a server of yours **outside** Russia | echoes TCP and UDP, serves downloads on request |
 | `probe.py` | the line **inside** Russia you want to measure | sends the probes, prints a Markdown report |
+| `common.py`, `split.py`, `quic.py` | next to `probe.py` | shared helpers, split hellos, hand-built QUIC Initials |
 
 ## Run
 
@@ -37,7 +39,9 @@ A full run takes about five minutes, most of it waiting for timeouts.
 |---|---|---|
 | `sni` | ClientHellos to 1.1.1.1:443 with listed and innocent names, case and suffix variants | [blocking.md](../../docs/field-study/blocking.md#the-sni-list) |
 | `ports` | the same hello for `twitter.com` and `example.com` on 443, 8443, a high port and 80 | [SNI only on 443, TLS on 80](../../docs/field-study/blocking.md#where-the-sni-list-applies) |
+| `split` | the hello to 1.1.1.1:443 in 2 segments, 50- and 8-byte segments, 3 s apart, and in two TLS records | [parsing.md](../../docs/field-study/parsing.md) |
 | `host` | HTTP requests with listed `Host`, normalised variants and known gaps | [HTTP Host](../../docs/field-study/blocking.md#http-host) |
+| `quic` | client Initials for QUIC v1, v2 and draft-29, built by hand, to 1.1.1.1:443 and your server's UDP port | [QUIC](../../docs/field-study/blocking.md#quic) |
 | `flag` | eight random 400-byte first payloads to one port, then short ones | [the per-port flag](../../docs/field-study/classifier.md#random-looking-first-payloads) |
 | `freeze` | a 300 KB download in 1,400 and 300-byte writes | [the 25-packet freeze](../../docs/field-study/hosting.md#the-25-packet-freeze) |
 | `dns` | A queries to 8.8.8.8 | [DNS](../../docs/field-study/addresses.md#dns) |
@@ -68,14 +72,17 @@ dropped on 443 and passed on 8443 and 47801; the flag read
 `. . D D D D D D`; the download stopped at 24 writes of 1,400 B and 27 of
 300 B; Telegram timed out; `vk.com`, `www.google.com`,
 `www.microsoft.com` and `dl.google.com` were dropped towards OVH and
-`www.samsung.com` was not.
+`www.samsung.com` was not. The `split` and `quic` tests, three tries each,
+found two things the first run had missed: two TLS records are joined when
+each fills its own segment, and draft-29 Initials are read.
 
 ## What it does not do
 
-No raw packets, so no split hellos, decoys or fragments; no QUIC. Those
-need scapy and aioquic; the field study describes how they were run.
-The probes only talk to 1.1.1.1, 8.8.8.8, three Telegram addresses and
-your own server.
+No raw packets, so no out-of-order segments, low-TTL decoys or IP
+fragments; those need scapy, and the field study describes how they were
+run. Cloudflare does not answer QUIC v2, so only the run against your own
+server says anything about v2. The probes only talk to 1.1.1.1, 8.8.8.8,
+three Telegram addresses and your own server.
 
 Before sending a report, remove your server's address and anything else
 that identifies you.

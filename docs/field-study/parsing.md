@@ -54,7 +54,9 @@ the name. A new connection between the same two hosts right after works:
 the block belongs to the flow, not to the address pair. In the profile:
 `drop` with `hold_secs` on each rule.
 
-## TLS records are not joined
+## TLS records are joined only at segment boundaries
+
+The first run, 16 December:
 
 | How the hello was sent | `twitter.com` |
 |---|---|
@@ -62,9 +64,25 @@ the block belongs to the flow, not to the address pair. In the profile:
 | two TLS records in one segment, cut at byte 1 of the body | passes |
 | two TLS records, cut inside the SNI | passes |
 
-The box parses the first record only. A server joins records, so the
-handshake works. This is the classic `tlsrec` split and it still works on
-this line.
+The [field probes](../../tools/field/README.md) on 17 December, three tries
+each towards 1.1.1.1:443, with `example.com` passing every time:
+
+| Two TLS records, cut inside the SNI, sent as | `twitter.com` |
+|---|---|
+| one segment | passes, 3 of 3 |
+| two segments, each holding one whole record | dropped, 3 of 3 |
+| two segments, the first ending 3 bytes into the second record | passes, 3 of 3 |
+| two segments, the first record holding only the handshake type byte | passes, 3 of 3 |
+
+So the box does follow a hello into the next record, but only when the
+record before ended exactly where a segment ended, and only once it has
+the handshake header (type and length) to know the hello is unfinished.
+In any other case it reads the first record alone, finds a truncated
+hello and gives up. A server joins records whatever the segments, so the
+handshake works. The classic `tlsrec` split still works as long as both
+records travel in one segment, or the segment cut does not fall on the
+record boundary. The model joins records under the same conditions
+whenever `reassembly_bytes` is on.
 
 ## Decoys and where the box sits
 

@@ -7,6 +7,10 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Field probes `split` and `quic`: a hello in segments, slow segments and
+  TLS records, and hand-built QUIC v1, v2 and draft-29 Initials.
+- QUIC draft-29 Initials are decrypted and read, as the probes found in the
+  field.
 - `tools/field/`: standard-library Python probes that repeat the core
   field tests from any line, with a server for the far end.
 - Playground: send the halves of a split hello out of order, cut the hello
@@ -116,6 +120,9 @@ project uses [Semantic Versioning](https://semver.org/).
   a device.
 
 ### Changed
+- With `reassembly_bytes` on, a ClientHello continues in the next TLS record
+  when the record before ended exactly where a segment did, as measured;
+  records in one segment are still not joined.
 - `ports` on a rule means the service port, the port of the side that
   accepted the connection, so flows opened from outside are scoped the
   same way.

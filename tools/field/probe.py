@@ -4,9 +4,10 @@
 
 Repeats the core tests of docs/field-study against public services and a
 server of your own outside Russia that runs server.py. Prints a Markdown
-report; --json also writes the raw results. Standard library only.
+report; --json also writes the raw results. Standard library only, except
+the QUIC test, which needs the cryptography package.
 
-  probe.py --server <your server> [--only sni,ports,host,flag,freeze,dns,addr]
+  probe.py --server <your server> [--only sni,ports,split,host,quic,flag,freeze,dns,addr]
 
 Every test is a pair: a listed name next to an innocent one. "ok" means the
 other end answered, "drop" means silence until the timeout, "reset" means
@@ -18,12 +19,13 @@ import json
 import os
 import random
 import socket
-import ssl
 import struct
 import time
 
-TIMEOUT = 6.0
-INNOCENT = "example.com"
+from common import INNOCENT, TIMEOUT, client_hello, connects, exchange
+from quic import test_quic
+from split import test_split
+
 SNI_NAMES = [
     INNOCENT,
     "twitter.com",
@@ -63,45 +65,6 @@ BORROWED = [
 ]
 PORTS = [443, 8443, 47801, 80]
 TELEGRAM = ["149.154.167.50", "149.154.175.50", "91.108.56.130"]
-
-
-def client_hello(sni: str) -> bytes:
-    """The ClientHello this machine's OpenSSL sends for `sni`."""
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-    inc, out = ssl.MemoryBIO(), ssl.MemoryBIO()
-    obj = ctx.wrap_bio(inc, out, server_hostname=sni)
-    try:
-        obj.do_handshake()
-    except ssl.SSLWantReadError:
-        pass
-    return out.read()
-
-
-def exchange(host: str, port: int, payload: bytes) -> str:
-    """Sends `payload` on a fresh connection; ok once any reply arrives."""
-    try:
-        with socket.create_connection((host, port), timeout=TIMEOUT) as s:
-            s.settimeout(TIMEOUT)
-            s.sendall(payload)
-            return "ok" if s.recv(65536) else "closed"
-    except TimeoutError:
-        return "drop"
-    except ConnectionResetError:
-        return "reset"
-    except OSError as e:
-        return f"error: {e.strerror or e}"
-
-
-def connects(host: str, port: int) -> str:
-    try:
-        with socket.create_connection((host, port), timeout=TIMEOUT):
-            return "ok"
-    except TimeoutError:
-        return "drop"
-    except OSError as e:
-        return f"error: {e.strerror or e}"
 
 
 def test_sni(_server: str | None) -> dict:
@@ -224,7 +187,9 @@ def test_addr(server: str | None) -> dict:
 TESTS = {
     "sni": test_sni,
     "ports": test_ports,
+    "split": test_split,
     "host": test_host,
+    "quic": test_quic,
     "flag": test_flag,
     "freeze": test_freeze,
     "dns": test_dns,

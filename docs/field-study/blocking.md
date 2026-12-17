@@ -122,9 +122,19 @@ Unlike TCP, the QUIC filter is not bound to port 443.
 |---|---|
 | QUIC v1 | dropped, any port |
 | QUIC v2 (RFC 9369) | passes |
-| draft-29 | passes |
+| draft-29 | dropped (corrected on 17 December, see below) |
 
-The box decrypts v1 Initials only. `example.com` and `www.youtube.com`
+The first run on 16 December had draft-29 passing. The [field
+probes](../../tools/field/README.md) on 17 December built every Initial by
+hand from the specifications (the v1 and v2 ones checked by decrypting them
+with aioquic) and sent each three times to our server's UDP echo port:
+draft-29 with `twitter.com` was dropped 3 of 3, and so was v1; v2 passed 3
+of 3; `example.com` passed in every version. The earlier draft-29 packet
+was most likely malformed, so the box could not read it. Cloudflare does
+not answer v2 at all, so v2 can only be tested against a server of one's
+own.
+
+The box decrypts v1 and draft-29 Initials, not v2. `example.com` and `www.youtube.com`
 completed the handshake. In the profile: `quic-sni`, no port limit.
 
 ## YouTube
