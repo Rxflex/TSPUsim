@@ -10,6 +10,7 @@
 | [stand.md](stand.md) | the public stand: WireGuard peers and the web view |
 | [configuration.md](configuration.md) | profile format, triggers, actions |
 | [architecture.md](architecture.md) | crates, modules, packet path |
+| [../tools/field/](../tools/field/README.md) | probes that repeat the field study from your own line |
 | [field-study/](field-study/README.md) | the full field study from a Russian datacenter, December 2026: name lists, parsing, the payload classifier, foreign hosting, addresses |
 | [research/tspu-2026.md](research/tspu-2026.md) | the 2026 model: evidence, rules, what is left out |
 | [research/tspu-device.md](research/tspu-device.md) | the box itself: ownership, placement, bypass, control, fingerprints |

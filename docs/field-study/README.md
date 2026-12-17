@@ -82,6 +82,13 @@ A "drop" in these pages means: the packet left the VPS, never arrived at
 the server (seen on the OVH capture), and nothing came back. Counts like
 "6 of 8" are tries of the same exchange on fresh connections.
 
+## Repeat it
+
+[`tools/field/`](../../tools/field/README.md) has two standard-library
+Python scripts that repeat the core tests from any line: a server for
+your own machine outside Russia and the probes. Reports from home and
+mobile lines are the most useful next step.
+
 ## Caveats
 
 - One afternoon, one line. Lists and thresholds will drift.

@@ -178,7 +178,7 @@ docs/               # architecture, profiles, lab, research, ADRs
 - [Profiles](docs/configuration.md)
 - [Architecture](docs/architecture.md)
 - [The TSPU in late 2026](docs/research/tspu-2026.md)
-- [Field study: the ТСПУ from a Russian datacenter, December 2026](docs/field-study/README.md)
+- [Field study: the ТСПУ from a Russian datacenter, December 2026](docs/field-study/README.md), and [probes to repeat it from your line](tools/field/README.md)
 - [TSPU as a device](docs/research/tspu-device.md)
 - [Published measurements](docs/research/papers.md)
 - [Community reports and circumvention](docs/research/community-reports.md)

@@ -187,7 +187,7 @@ docs/               # архитектура, профили, стенд, исс
 - [Профили](docs/configuration.md)
 - [Архитектура](docs/architecture.md)
 - [ТСПУ в конце 2026 года](docs/research/tspu-2026.md)
-- [Полевое исследование ТСПУ из российского дата-центра, декабрь 2026](docs/field-study/README.md)
+- [Полевое исследование ТСПУ из российского дата-центра, декабрь 2026](docs/field-study/README.md) и [пробы, чтобы повторить его со своей линии](tools/field/README.md)
 - [ТСПУ как устройство](docs/research/tspu-device.md)
 - [Опубликованные измерения](docs/research/papers.md)
 - [Наблюдения сообщества и способы обхода](docs/research/community-reports.md)

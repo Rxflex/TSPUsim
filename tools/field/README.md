@@ -1,0 +1,81 @@
+# Field probes
+
+Two small Python scripts (standard library only, Python 3.10+) that repeat
+the core tests of the [field study](../../docs/field-study/README.md) from
+any line in Russia: home, mobile or a datacenter. Run them, and send the
+report with the *Behaviour report* issue template; reports from other
+operators and access types are what the model needs most.
+
+| Script | Runs on | Does |
+|---|---|---|
+| `server.py` | a server of yours **outside** Russia | echoes TCP and UDP, serves downloads on request |
+| `probe.py` | the line **inside** Russia you want to measure | sends the probes, prints a Markdown report |
+
+## Run
+
+On your server outside Russia (open the ports in its firewall):
+
+```bash
+python3 server.py --tcp 80,443,8443,47801,47802,47804,47805 --udp 47803
+```
+
+If ports 80 or 443 are taken by a web server, leave them out: any server
+that answers on them works for the probes, since a probe counts any reply.
+
+On the line in Russia:
+
+```bash
+python3 probe.py --server <your server> --json report.json > report.md
+```
+
+`--only sni,dns,addr` runs only the tests that need no server of yours.
+A full run takes about five minutes, most of it waiting for timeouts.
+
+## What it tests
+
+| Test | Probes | Field study result to compare with |
+|---|---|---|
+| `sni` | ClientHellos to 1.1.1.1:443 with listed and innocent names, case and suffix variants | [blocking.md](../../docs/field-study/blocking.md#the-sni-list) |
+| `ports` | the same hello for `twitter.com` and `example.com` on 443, 8443, a high port and 80 | [SNI only on 443, TLS on 80](../../docs/field-study/blocking.md#where-the-sni-list-applies) |
+| `host` | HTTP requests with listed `Host`, normalised variants and known gaps | [HTTP Host](../../docs/field-study/blocking.md#http-host) |
+| `flag` | eight random 400-byte first payloads to one port, then short ones | [the per-port flag](../../docs/field-study/classifier.md#random-looking-first-payloads) |
+| `freeze` | a 300 KB download in 1,400 and 300-byte writes | [the 25-packet freeze](../../docs/field-study/hosting.md#the-25-packet-freeze) |
+| `dns` | A queries to 8.8.8.8 | [DNS](../../docs/field-study/addresses.md#dns) |
+| `addr` | TCP to Telegram data centres; borrowed names towards your server | [addresses.md](../../docs/field-study/addresses.md), [borrowed names](../../docs/field-study/hosting.md#borrowed-names-on-foreign-hosting) |
+
+Results: `ok` the other end answered, `drop` silence until the 6 s
+timeout, `reset` an RST came back, `closed` the server closed without
+answering. A web server given TLS on port 80 closes or resets; only `drop`
+points to the box.
+
+## Reading the results
+
+- Compare with the same run from outside Russia; only differences are the
+  box.
+- The `flag` pattern reads `. . D D D D D D` when the per-port flag is
+  there: two flows pass, the rest are dropped.
+- The `freeze` numbers count bytes; divide by the write size to get packets.
+  About 25 packets (35 KB in 1,400-byte writes, 7.5 KB in 300-byte ones)
+  is the datacenter result.
+- Your server's provider matters: the freeze and the borrowed-name check
+  only apply to some foreign hosting.
+
+## A reference run
+
+From the datacenter of the field study, 17 December 2026, against a
+server of ours at OVH: every result matched the study. `twitter.com` was
+dropped on 443 and passed on 8443 and 47801; the flag read
+`. . D D D D D D`; the download stopped at 24 writes of 1,400 B and 27 of
+300 B; Telegram timed out; `vk.com`, `www.google.com`,
+`www.microsoft.com` and `dl.google.com` were dropped towards OVH and
+`www.samsung.com` was not.
+
+## What it does not do
+
+No raw packets, so no split hellos, decoys or fragments; no QUIC. Those
+need scapy and aioquic; the field study describes how they were run.
+The probes only talk to 1.1.1.1, 8.8.8.8, three Telegram addresses and
+your own server.
+
+Before sending a report, remove your server's address and anything else
+that identifies you.

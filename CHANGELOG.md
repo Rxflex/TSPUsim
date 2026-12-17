@@ -7,6 +7,8 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `tools/field/`: standard-library Python probes that repeat the core
+  field tests from any line, with a server for the far end.
 - Playground: send the halves of a split hello out of order, cut the hello
   into two TLS records, offer ECH, and five presets that replay the field
   study on `datacenter-2026`.

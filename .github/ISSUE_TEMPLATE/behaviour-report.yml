@@ -31,6 +31,12 @@ body:
     validations:
       required: true
   - type: textarea
+    id: probes
+    attributes:
+      label: Probe report
+      description: Optional. The Markdown report of tools/field/probe.py from this line, with your server's address removed.
+      render: markdown
+  - type: textarea
     id: evidence
     attributes:
       label: Evidence
