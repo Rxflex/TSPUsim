@@ -2,9 +2,11 @@
 
 **Open it:** <https://rxflex.github.io/TSPUsim/>
 
-The playground is the model compiled to WebAssembly, running in a static
-page. Pick a profile, craft an exchange or drop in a capture, and see every
-packet with the box's verdict and a timeline that explains each decision.
+The site is a short summary of the [field study](field-study/README.md)
+and the playground: the model compiled to WebAssembly, running in the page.
+Pick a scenario or type a name, and the page shows the path from the
+subscriber through the box to the server, the verdict in one line, every
+packet as a coloured cell and a timeline that explains each decision.
 Nothing leaves the page.
 
 ![The playground](assets/playground.png)
@@ -32,14 +34,14 @@ Nothing leaves the page.
   | Server sends, client sends | bytes after the handshake, for freezes, throttling and upload shaping |
   | Post-quantum key share | add a 1216-byte X25519MLKEM768 share: the hello spans two segments or two Initials |
 
-  Presets set up the common cases: a blocked SNI, a split post-quantum
-  hello that a 2022 box misses, QUIC with a decoy that decides the flow,
-  the 16 KB freeze to hosting, and two 2026 mobile requests to a Russian
-  address: with an allowed server name (a bridge) it passes, with another
-  it freezes. A second row replays the [field study](field-study/README.md)
-  on `datacenter-2026`: a split hello the box joins, the same halves out of
-  order and a hello in two TLS records (both pass), a borrowed
-  `www.microsoft.com` towards foreign hosting, and Cloudflare's ECH.
+  Scenarios set up the measured cases and say what to expect. On
+  `datacenter-2026`: Reality with a listed target (`www.microsoft.com`,
+  dropped), with a spared one (`www.samsung.com`, passes), SelfSteal with
+  the server's own name (frozen after 25 packets), a QUIC tunnel with a
+  spared name, a split hello the box joins, the halves out of order, a hello
+  in two TLS records and Cloudflare's ECH. On older profiles: the 2022
+  blocked SNI and split hello, QUIC with a decoy, and the 2026 mobile
+  bridge.
 - **Replay a capture.** pcap or pcapng, with Ethernet, Linux cooked or raw IP
   frames, up to 64 MB. *Use the lab sample capture* loads
   `examples/lab-sample.pcap`. Subscriber addresses must be inside the
@@ -50,17 +52,18 @@ lab's: profiles that name hosting ranges treat it as foreign hosting.
 
 ## Build and run locally
 
-Needs the `wasm32-unknown-unknown` target, clang (for `ring`) and
-`wasm-bindgen-cli` at the version in `Cargo.lock`.
+Needs the `wasm32-unknown-unknown` target, clang (for `ring`),
+`wasm-bindgen-cli` at the version in `Cargo.lock` and Node.js 20 or newer.
 
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 web/build.sh
-python3 -m http.server -d web 8000
+npm --prefix web run preview
 ```
 
-The page loads Basecoat and the Geist fonts from CDNs.
+For work on the page, `npm --prefix web run dev` serves it with reload once
+`web/build.sh` has put the model in `web/public/pkg/`.
 
 ## How it is built
 
@@ -70,8 +73,11 @@ The page loads Basecoat and the Geist fonts from CDNs.
   profile, local time, events, packets with verdicts and flow summaries.
 - The capture reader, `Replay` and the traffic builder (`tspu_core::craft`)
   live in the core, so the CLI, the tests and the page share them.
-- The page is plain HTML and JavaScript (`web/`) on Basecoat components
-  with the `vercel` tweakcn theme.
+- The page (`web/`) is React and TypeScript, built with Vite and Tailwind
+  CSS: shadcn/ui primitives, Magic UI effects (terminal, hyper text,
+  number ticker, flickering grid, magic card, animated beam)
+  and the `darkmatter` tweakcn theme. Third-party code and its licences
+  are listed in `web/THIRD_PARTY.md`.
 - `.github/workflows/pages.yml` builds it and publishes it to GitHub Pages
   on every push to `main`.
 
@@ -79,5 +85,6 @@ The page loads Basecoat and the Geist fonts from CDNs.
 
 - One run at a time on the page's thread; captures of tens of megabytes
   take a few seconds.
-- The table shows the first 2000 packets. The timeline shows every event.
+- The packet cells show the first 240 packets and the table the first
+  2000. The timeline shows every event.
 - Crafted traffic is one flow. For several flows at once, replay a capture.

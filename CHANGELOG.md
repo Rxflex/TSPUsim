@@ -7,6 +7,16 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `spare` on a rule: names that release a flow from it once its
+  ClientHello (TLS or QUIC) or HTTP request shows one. Domain lists take
+  `case_sensitive`.
+- `datacenter-2026`: the hosting freeze spares `*.samsung.com`,
+  `www.nvidia.com`, `wikipedia.org` and other names, as sent;
+  `sni-address-apex` drops the bare `samsung.com` and `nvidia.com`; more
+  borrowed names.
+- Field study: names that lift the freeze, and what Reality, SelfSteal,
+  QUIC and VPN tunnels run into on foreign hosting.
+- Field probe `disguise` and a TLS mode for `server.py`.
 - Field probe `raw` (root and scapy): hello halves out of order,
   low-TTL decoys with the hop count, and IP fragments.
 - Field probes `split` and `quic`: a hello in segments, slow segments and
@@ -122,6 +132,11 @@ project uses [Semantic Versioning](https://semver.org/).
   a device.
 
 ### Changed
+- The site is now a React app (Vite, shadcn/ui, Magic UI, the `darkmatter`
+  theme): a summary of the field study and a playground with scenarios, a
+  request bar, the path through the box, a one-line verdict and packet
+  cells. `web/build.sh` builds it into `web/dist/`.
+- The trigger reference moved to `docs/triggers.md`.
 - With `reassembly_bytes` on, a ClientHello continues in the next TLS record
   when the record before ended exactly where a segment did, as measured;
   records in one segment are still not joined.

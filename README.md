@@ -164,7 +164,7 @@ crates/
 profiles/           # device profiles (TOML)
 lab/                # namespace lab, test server, bypass and detection probes
 stand/              # public stand: WireGuard server around the inline model
-web/                # browser playground (static page, model as WebAssembly)
+web/                # site and playground (React, Vite; model as WebAssembly)
 examples/           # a sample capture from the lab
 docs/               # architecture, profiles, lab, research, ADRs
 ```
